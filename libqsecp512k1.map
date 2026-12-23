@@ -1,0 +1,4 @@
+QSECP512K1_1 {
+    global: qsecp512k1_*;
+    local: *;
+};

@@ -1,0 +1,4 @@
+# Preserve the exact bytes of test fixtures and checksummed sources.
+* -text
+*.bin binary
+*.der binary

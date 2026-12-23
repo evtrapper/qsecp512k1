@@ -1,0 +1,117 @@
+qsecp512k1  |  Formats and library contract
+
+The domain is qsecp512k1 as specified in domain.json.
+The library exposes separate move-only signing and agreement key types.
+Construction generates a fresh temporary key. There is no private key
+import or export interface. Inputs are non-owning byte spans consumed
+during each call. Verification returns false for signature mismatches.
+Provider errors can throw std::runtime_error. An exception is a failure.
+
+All integers below are unsigned, fixed-width big-endian. Each coordinate
+or scalar occupies 64 bytes. Labels are exact ASCII without a terminator.
+Concatenation is denoted by ||. Every hash consumes the exact message
+bytes, including binary zeros. The API supplies no implicit text encoding.
+
+Schnorr512 version 1, introduced in the original v4 package
+
+  Reference for the signing structure
+  https://bips.dev/340/
+
+  This experimental profile uses the explicit qsecp512k1
+  domain, SHA-512 and distinct protocol labels. A Bitcoin BIP340 verifier
+  cannot consume this format. The curve identifier is qsecp512k1. Select
+  the signature profile separately in applications.
+
+  The following labels and the agreement salt retain their historical
+  spelling for interoperability. They are independent of the curve name.
+  A label L identifies the tagged digest H(L, data). With T = SHA512(L),
+  H(L, data) = SHA512(T || T || data). The three exact labels are
+
+    secp512k1-v5/Schnorr512/v1/aux
+    secp512k1-v5/Schnorr512/v1/nonce
+    secp512k1-v5/Schnorr512/v1/challenge
+
+  Let x(U) encode the X coordinate of point U as 64 bytes. Write enc(v)
+  for a 64-byte integer and int(B) for the inverse operation. G and n
+  are the generator and its prime order. Let a denote 64 auxiliary bytes.
+
+  Signing
+    The input scalar d0 must satisfy 1 <= d0 < n. Compute P = d0 G.
+    The public key is x(P). For an odd Y coordinate replace d0 by n-d0
+    to obtain d. For an even Y coordinate use d = d0.
+
+    t  = enc(d) XOR H(aux, a)
+    k0 = int(H(nonce, t || x(P) || message)) mod n
+
+    Fail on k0 = 0. Compute R = k0 G. Use k = k0 if R has even Y.
+    Otherwise use k = n-k0. Negating R leaves its X coordinate unchanged.
+
+    r = x(R)
+    e = int(H(challenge, r || x(P) || message)) mod n
+    s = (k + e*d) mod n
+
+    Verify r || enc(s) against x(P) and the original message before
+    returning those 128 bytes. Abort if the self-check fails.
+
+  Verification
+    Require a 64-byte public key and a 128-byte signature. Decode the
+    public key as the unique curve point with that X coordinate and even
+    Y. Reject an invalid field element or missing point. Split the signature
+    into r and enc(s). Require int(r) < p and s < n. Recompute e as above
+    and Q = sG - eP. Require a finite Q with even Y and x(Q) equal to r.
+    The current equation includes zero e and s in the arithmetic ranges.
+
+  Auxiliary input
+    SchnorrKey::sign obtains new bytes from RAND_priv_bytes on each call.
+    sign_with_aux accepts an explicit fixed-size array for reproducible
+    tests. The same key, message and auxiliary data yield identical bytes.
+    No public API accepts a raw signing nonce.
+
+  Versioning
+    The default sign and verify APIs use the current curve. All three
+    wire formats use the same widths without an embedded version byte.
+    Select the version with trusted protocol metadata. Verification
+    never falls back. There is no legacy signer.
+    verify_schnorr_v3 uses the archived group and the older challenge.
+    verify_schnorr_v4 uses the archived group and the v4 tagged hash.
+    Both retain the original archived protocol strings in curve512.cpp.
+    A v4 test set is in reference/v4_vectors.inc.
+
+  Test vectors
+    Each row in schnorr512_vectors.inc has five hex fields in this order
+    d0, auxiliary bytes, message, public X and signature. All d0 values
+    here are published test inputs. Never use them as personal keys.
+    Comments give P and R parities before correction. The deterministic
+    test generator uses separate GMP affine point arithmetic and one-shot
+    OpenSSL SHA-512. The library uses OpenSSL EC and EVP. The implementations
+    share a hash library. The checks establish agreement on these inputs.
+
+EcdsaKey and verify_ecdsa
+  Public keys use compressed encoding (02 for even Y or 03 for odd Y,
+  followed by X). Signatures use ECDSA with SHA-512 in ASN.1 DER, with
+  strict re-encoding and both integers in [1,n-1]. No low-S rule is added.
+
+AgreementKey, derive and SharedKey
+  Use a separate key pair for each endpoint. Public keys use compressed
+  encoding. Derivation validates the peer on the fixed curve and rejects
+  the identical local key. Supply an identical application context of
+  1 to 512 bytes on both sides. Let A and B be the two encoded public
+  keys sorted in ascending lexicographic order and Z be the raw 64-byte
+  ECDH X coordinate from OpenSSL. Use HKDF with SHA-512.
+
+  salt = secp512k1-v5/ECDH-HKDF-SHA512/v1
+  info = A || B || context
+  output length = 32 bytes
+
+  The raw ECDH bytes and SharedKey buffer are cleared on destruction.
+  SharedKey::bytes() borrows the buffer only for the lifetime of its
+  owner. Copies taken by callers are their responsibility. The protocol
+  provides no peer authentication or transport encryption. The two sides
+  must independently establish which public key belongs to each peer.
+
+Implementation
+  The experimental optimized signer uses a separate fixed-base comb for
+  generator multiples. It never sends a private scalar to either public
+  verifier. OpenSSL supplies fresh scalar and nonce randomness, ECDSA
+  response calculation, SHA-512, ECDH and HKDF. See README.txt for build options
+  and the limits of this experimental implementation.

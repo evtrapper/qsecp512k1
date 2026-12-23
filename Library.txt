@@ -1,0 +1,74 @@
+qsecp512k1 by MORFMOD
+libqsecp512k1 8.0.0  |  C ABI 1
+
+Start with example.c. It is a C11 consumer of the C++23 implementation.
+It generates disposable keys, exercises both signature formats, rejects
+changed messages and verifies agreement between two endpoints. It also
+tests invalid lengths, empty messages and failed agreement output clearing.
+
+The curve name is qsecp512k1. The library release and interface numbers
+are separate from the cryptographic formats. See Format.txt for the exact
+wire data and historical protocol labels. This is an experimental library.
+The Schnorr512 signature format is incompatible with Bitcoin BIP340.
+
+Integrating the library
+
+Include libqsecp512k1.h from C or C++. All 18 C symbols start with
+qsecp512k1_. The header needs only stddef.h. The interface uses native
+size_t for lengths and standard C calling conventions. Use a binary for
+the same OS and architecture as the application. Check that the runtime
+qsecp512k1_abi_version() equals QSECP512K1_ABI_VERSION before creating keys.
+qsecp512k1_version() returns the release string.
+
+When building the Windows DLL, define LIBQSECP512K1_BUILD in the library
+compilation. Define LIBQSECP512K1_SHARED when compiling a Windows DLL
+consumer and link its import library. Leave both macros unset for a
+static build. A static archive needs the C++ runtime and OpenSSL crypto
+at the final link. Use the C++ linker driver after compiling C sources
+with the C compiler. A shared-library consumer uses the C symbols directly.
+The C++ class interface in curve512.hpp is separate. Use the C interface
+when crossing toolchain boundaries.
+
+Using keys and buffers
+
+1. Start with a NULL pointer of the intended opaque key type. Pass the
+   address of that pointer to the matching create function. Creation
+   generates a fresh key and never exports the private scalar. Each
+   successful call transfers one handle to the caller. Use separate
+   handles for ECDSA, Schnorr512 and agreement. Serialize access to each
+   handle and keep the library loaded while in use.
+
+2. Use the public function for the chosen key type. ECDSA and agreement
+   write 65 bytes, Schnorr writes 64. All capacities and lengths are in
+   bytes. Provide valid memory for each declared length. Keep input,
+   output, handle and written-length storage disjoint. No caller-owned
+   buffer is retained after return.
+
+3. Sign the actual message bytes. A NULL message is valid only at length
+   zero. ECDSA needs 137 bytes of output capacity. Send only the written
+   length returned by the signer. Schnorr always writes 128 bytes. Pass
+   the exact public key, message and signature lengths to verification.
+   Every verification result other than QSECP512K1_OK means failure.
+
+4. For agreement, authenticate the peer key separately. Both endpoints
+   must provide identical context bytes of length 1 to 512. The derived
+   output is a 32-byte secret. Call qsecp512k1_clear on it and any copies
+   after use. On failure, the library clears the first 32 bytes of the
+   caller's output if it is non-NULL and large enough. Ignore all outputs
+   of a failed operation.
+
+5. Call the matching free exactly once for every live handle. Passing
+   NULL is allowed. Do not release a handle with the C runtime's free,
+   access a released handle, or unload the library during a call.
+
+Status codes
+
+  0   QSECP512K1_OK                 Success
+  1   QSECP512K1_REJECTED           Verification rejected the input
+  2   QSECP512K1_BAD_ARGUMENT       Missing pointer or bad argument
+  3   QSECP512K1_SHORT_BUFFER       Output capacity below the minimum
+  4   QSECP512K1_OPERATION_FAILED   Provider, allocation or operation failure
+
+A malformed or identical agreement peer can produce an operation failure.
+C++ exceptions are converted to status codes. The functions returning
+text provide borrowed static strings. Never free or modify those strings.

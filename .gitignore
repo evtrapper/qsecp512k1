@@ -1,0 +1,31 @@
+# Local build and benchmark output
+/build/
+/build-linux/
+/benchmark-windows.csv
+*.o
+*.obj
+*.exe
+*.dll
+*.a
+*.so
+*.so.*
+*.lib
+*.pdb
+*.log
+*.zip
+# Local settings and key material
+.vs/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.env
+.env.*
+*.key
+*.p12
+*.pfx
+*.pem
+!/qsecp512k1.pem
+!/sample/public.pem
+!/cli-sample/public.pem
+!/reference/legacy/v4-public.pem

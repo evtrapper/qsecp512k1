@@ -1,0 +1,82 @@
+libqsecp512k1  |  Offline wallet and node integration
+
+integration.cpp is a C++23 consumer of libqsecp512k1.h. It connects key
+creation, public-key export, both signing and verification schemes, key
+agreement and cleanup through the C ABI. Each submission starts a new
+verifier thread and joins before the caller reads the state. The verifier
+receives serialized bytes and the node's UTXO view, with no wallet handles.
+OpenSSL provides SHA-256 for the fixture and a comparison of derived keys.
+
+The test borrows the idea of outpoints, separate witnesses, signature
+commitments and unspent outputs from Bitcoin. L512 is a private fixture
+format. It has its own script-free locking rules, signing preimages and
+test units. Bitcoin nodes cannot accept these packets. This test does
+not exercise Bitcoin consensus, Script, Taproot, peer networking, mining
+or persistence. It uses disposable keys, no funds and no external services.
+
+The two spends
+
+  Step          Owner    ECDSA coin    Schnorr512 coin    Total    Fee
+  Seed          West          60,000             40,000  100,000      0
+  First spend   East          49,950             49,950   99,900    100
+  Return        West          49,900             49,900   99,800    100
+
+The initial identifier is SHA256 of ASCII L512-seed. The two references
+use indices 0 and 1. Each spend consumes both outputs and creates two.
+A fresh independent agreement key per wallet derives matching shared
+bytes using the transaction ID as the HKDF context. A one-bit context
+change must give different bytes. This is a separate library check and
+does not authorize the spend or supply encryption for any packet.
+
+Encoding
+
+  A body begins with hex 4c3531320100, a one-byte input count, all
+  outpoints, a one-byte output count and all output records. A packet
+  ends with one witness per input in the same order. All counts and
+  lengths are single bytes. No padding or trailing bytes are accepted.
+
+  An outpoint is a 32-byte identifier in digest order and a zero-based
+  one-byte index. An output is an unsigned 8-byte little-endian amount,
+  a one-byte scheme and a 32-byte owner commitment. Scheme 1 means
+  ECDSA and scheme 2 means Schnorr512. The owner commitment is SHA256
+  over ASCII KEY, the scheme byte and the exact public key bytes.
+
+  A witness is a public-key length, public key, signature length and
+  signature. ECDSA uses 65 compressed key bytes and a strict DER
+  signature of 8 to 137 bytes. Schnorr512 uses 64 X-only key bytes
+  and a 128-byte signature. The locked output selects the verifier.
+
+  Each signature's message is ASCII SIG, byte 01, the full body, the
+  complete spent output records in input order, then the zero-based
+  input index byte. The signing functions apply their normal hashes.
+  The identifier is SHA256(SHA256(body)). The witnesses are excluded
+  from the identifier. The byte encoding is deterministic for given
+  fields. Fresh keys and signature randomness vary between runs.
+
+Validation
+
+The reader bounds each packet to 4,096 bytes and each count to 1 through
+8. The verifier requires distinct existing outpoints, positive amounts,
+each side's total at most 1,000,000,000 fixture units, and exactly 100
+units of fee. It validates owner commitments and every signature. It
+stages changes in a copy of the map, rejects any output collision and
+only then swaps the completed state into place. This is an in-memory
+all-or-nothing update under sequential submissions.
+
+Each valid packet must round-trip byte-for-byte. The exact resulting
+map is checked after both spends. The fixture checks 20 negative cases
+for the first spend plus a replay of each accepted packet. These cover
+truncation, trailing bytes, wrong domain and counts, duplicate and absent
+references, fees, amount bounds, unsupported scheme, output tampering,
+key and signature lengths, both changed signatures, a wrong wallet,
+a modified previous-output view and an output collision. Each rejection
+must match the expected reason and preserve the complete prior map.
+
+Interoperability across releases
+
+interop.cpp uses two explicitly selected shared libraries. It checks all
+18 exports and the runtime ABI, then exchanges ECDSA and Schnorr512
+signatures in both directions over eight messages. It also checks the
+agreement output for two contexts. All private handles are destroyed by
+the release that allocated them. Use the original v7 or v8 library
+first and libqsecp512k1 v8 second. Original binaries are not bundled.
