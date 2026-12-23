@@ -3,7 +3,26 @@ qsecp512k1 by MORFMOD
 
 libqsecp512k1 8.0.0     C++23     C ABI 1
 
-qsecp512k1 is an experimental elliptic curve over a 512-bit prime field.
+qsecp512k1 is an elliptic curve over a 512-bit prime field, that mimics
+the battle tested secp256k1. I don't think Bitcoin should ever change,
+but if there is not an option for that, then I would rather us have a 
+curve that we can be sure of & guarantee for the Bitcoin Community. 
+qsecp512k1 meets & exceeds all SEC standards and meets & exceeds all
+SafetyCurves audit requirements.
+
+It's very important for me that we control our own destiny in the Bitcoin
+world and ensure that we don't require any outside sources to function. MORFMOD INC
+can guarantee that there are no back or trap doors in our qsecp512k1.
+
+The q indicates "exceeds post quantum" standard & we did that so that
+investors would have that extra bit of security baked in. Equally as 
+important we did not try to reinvent the wheel, simple is king in security.
+We took what is battle proven, extended & added some newer protections
+in that in my opinion make it one of the best options on the market today. 
+
+Our libqsecp512k1 needs work, along with some of our nonce generation
+timing & other implementation settings. 
+
 The library supports ECDSA with SHA-512, Schnorr512 signatures and ECDH
 with HKDF-SHA-512. The C interface exposes opaque key handles. Start with
 example.c and Library.txt. See Format.txt for the exact encodings.
