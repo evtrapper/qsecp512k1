@@ -1,14 +1,13 @@
-/*
- * qsecp512k1
- * Copyright (c) 2026 MORFMOD INC
- * SPDX-License-Identifier: MIT
- */
-
-/*
- * interop.cpp
+/*****************************************************************************
  *
- * Exercise the public C interface across two releases.
- */
+ *  interop.cpp
+ *
+ *  Exercise the public C interface across two releases.
+ *
+ *  Copyright (c) 2026 MORFMOD INC
+ *  SPDX-License-Identifier: MIT
+ *
+ ****************************************************************************/
 
 // Offline cross-release test. Supply trusted absolute paths to the two
 // shared libraries. All opaque keys remain owned by the originating ABI.
@@ -58,7 +57,8 @@ Module load(const char *path)
     Module handle = LoadLibraryA(full.c_str());
     if (!handle)
     {
-        throw std::runtime_error(full + " load failed " + std::to_string(GetLastError()));
+        throw std::runtime_error(full + " load failed " +
+                                 std::to_string(GetLastError()));
     }
 #else
     Module handle = dlopen(full.c_str(), RTLD_NOW | RTLD_LOCAL);
@@ -120,15 +120,20 @@ struct Api
     BIND(clear);
 #undef BIND
 
-    Api(const char *path, bool original) : module(load(path)), legacy(original && !has_current_prefix(module))
+    Api(const char *path, bool original)
+        : module(load(path)), legacy(original && !has_current_prefix(module))
     {
         require(abi_version() == 1, "expected ABI 1");
         const char *v = version();
         require(v != nullptr, "missing release");
         std::string_view release(v);
-        require(original ? (release == "7.0.0" || release == "8.0.0" || release == "8.1.0" || release == "8.1.0+glv.1")
-                         : release == QSECP512K1_VERSION, "unexpected release");
-        require(status_string(QSECP512K1_OK) != nullptr, "missing status string");
+        require(original ? (release == "7.0.0" || release == "8.0.0" ||
+                            release == "8.1.0" || release == "8.1.0+glv.1" ||
+                            release == "8.1.0+epyc.2")
+                         : release == QSECP512K1_VERSION,
+                "unexpected release");
+        require(status_string(QSECP512K1_OK) != nullptr,
+                "missing status string");
     }
 };
 
@@ -154,7 +159,8 @@ void signatures(const Api &signer, const Api &verifier)
     Bytes<QSECP512K1_XONLY_BYTES> sp{};
     require(signer.ecdsa_public(e.get(), ep.data(), ep.size()) == QSECP512K1_OK,
             "ECDSA public");
-    require(signer.schnorr_public(s.get(), sp.data(), sp.size()) == QSECP512K1_OK,
+    require(signer.schnorr_public(s.get(), sp.data(), sp.size()) ==
+                QSECP512K1_OK,
             "Schnorr public");
     // Several messages on one key also reach the prepared-key verifier.
     for (size_t n : {0u, 1u, 3u, 64u, 65u, 127u, 128u, 4096u})
@@ -168,28 +174,21 @@ void signatures(const Api &signer, const Api &verifier)
         Bytes<QSECP512K1_SCHNORR_BYTES> signature{};
         size_t written = 0;
         const auto *msg = n ? m.data() : nullptr;
-        require(signer.ecdsa_sign(e.get(), msg, n, der.data(), der.size(), &written) ==
-                        QSECP512K1_OK &&
+        require(signer.ecdsa_sign(e.get(), msg, n, der.data(), der.size(),
+                                  &written) == QSECP512K1_OK &&
                     written >= 8 && written <= der.size(),
                 "DER signing");
-        require(signer.schnorr_sign(s.get(), msg, n, signature.data(), signature.size()) ==
-                    QSECP512K1_OK,
+        require(signer.schnorr_sign(s.get(), msg, n, signature.data(),
+                                    signature.size()) == QSECP512K1_OK,
                 "Schnorr signing");
         auto check = [&](int expected)
         {
             const auto *data = m.empty() ? nullptr : m.data();
-            require(verifier.ecdsa_verify(ep.data(),
-                                          ep.size(),
-                                          data,
-                                          m.size(),
-                                          der.data(),
-                                          written) == expected,
+            require(verifier.ecdsa_verify(ep.data(), ep.size(), data, m.size(),
+                                          der.data(), written) == expected,
                     "cross-release DER verification");
-            require(verifier.schnorr_verify(sp.data(),
-                                            sp.size(),
-                                            data,
-                                            m.size(),
-                                            signature.data(),
+            require(verifier.schnorr_verify(sp.data(), sp.size(), data,
+                                            m.size(), signature.data(),
                                             signature.size()) == expected,
                     "cross-release Schnorr verification");
         };
@@ -222,36 +221,31 @@ void agreement(const Api &a, const Api &b)
     auto ka = create(a.agreement_create, a.agreement_free);
     auto kb = create(b.agreement_create, b.agreement_free);
     Point pa{}, pb{};
-    require(a.agreement_public(ka.get(), pa.data(), pa.size()) == QSECP512K1_OK &&
-                b.agreement_public(kb.get(), pb.data(), pb.size()) == QSECP512K1_OK,
-            "agreement public keys");
+    require(
+        a.agreement_public(ka.get(), pa.data(), pa.size()) == QSECP512K1_OK &&
+            b.agreement_public(kb.get(), pb.data(), pb.size()) == QSECP512K1_OK,
+        "agreement public keys");
     Bytes<QSECP512K1_CONTEXT_MAX> ctx{};
     Secret x{a}, y{b}, u{a}, v{b};
     auto derive = [&](Secret &left, Secret &right)
     {
-        require(a.agreement_derive(ka.get(),
-                                   pb.data(),
-                                   pb.size(),
-                                   ctx.data(),
-                                   ctx.size(),
-                                   left.data.data(),
+        require(a.agreement_derive(ka.get(), pb.data(), pb.size(), ctx.data(),
+                                   ctx.size(), left.data.data(),
                                    left.data.size()) == QSECP512K1_OK,
                 "original agreement");
-        require(b.agreement_derive(kb.get(),
-                                   pa.data(),
-                                   pa.size(),
-                                   ctx.data(),
-                                   ctx.size(),
-                                   right.data.data(),
+        require(b.agreement_derive(kb.get(), pa.data(), pa.size(), ctx.data(),
+                                   ctx.size(), right.data.data(),
                                    right.data.size()) == QSECP512K1_OK,
                 "v8 agreement");
-        require(left.data == right.data && left.data != Bytes<QSECP512K1_SHARED_BYTES>{},
+        require(left.data == right.data &&
+                    left.data != Bytes<QSECP512K1_SHARED_BYTES>{},
                 "shared output mismatch");
     };
     derive(x, y);
     ctx.back() = 1;
     derive(u, v);
-    require(x.data != v.data && y.data != u.data, "HKDF ignored context change");
+    require(x.data != v.data && y.data != u.data,
+            "HKDF ignored context change");
     std::cout
         << "PASS  Mixed-release ECDH and HKDF, both endpoints agree and bind the entire context\n";
 }
@@ -259,7 +253,9 @@ void agreement(const Api &a, const Api &b)
 int main(int argc, char **argv)
 try
 {
-    require(argc == 3, "usage: interop <original v7 or v8 library> <libqsecp512k1 v8 library>");
+    require(
+        argc == 3,
+        "usage: interop <original v7 or v8 library> <libqsecp512k1 v8 library>");
     Api older(argv[1], true), newer(argv[2], false);
     require(older.module != newer.module, "two separate libraries required");
     std::cout << "PASS  Two independent modules, ABI 1 and 18 C exports each\n";

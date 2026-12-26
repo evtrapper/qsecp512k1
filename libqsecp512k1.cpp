@@ -1,14 +1,13 @@
-/*
- * qsecp512k1
- * Copyright (c) 2026 MORFMOD INC
- * SPDX-License-Identifier: MIT
- */
-
-/*
- * libqsecp512k1.cpp
+/*****************************************************************************
  *
- * C entry points and exception handling.
- */
+ *  libqsecp512k1.cpp
+ *
+ *  C entry points and exception handling.
+ *
+ *  Copyright (c) 2026 MORFMOD INC
+ *  SPDX-License-Identifier: MIT
+ *
+ ****************************************************************************/
 
 #include "libqsecp512k1.h"
 #include "curve512.hpp"
@@ -157,28 +156,26 @@ void qsecp512k1_agreement_free(qsecp512k1_agreement_key *k)
     delete k;
 }
 
-int qsecp512k1_ecdsa_public(const qsecp512k1_ecdsa_key *k, unsigned char *out, size_t cap)
+int qsecp512k1_ecdsa_public(const qsecp512k1_ecdsa_key *k, unsigned char *out,
+                            size_t cap)
 {
     return export_public(k, out, cap);
 }
 
-int qsecp512k1_schnorr_public(const qsecp512k1_schnorr_key *k, unsigned char *out, size_t cap)
+int qsecp512k1_schnorr_public(const qsecp512k1_schnorr_key *k,
+                              unsigned char *out, size_t cap)
 {
     return export_public(k, out, cap);
 }
 
 int qsecp512k1_agreement_public(const qsecp512k1_agreement_key *k,
-                                unsigned char *out,
-                                size_t cap)
+                                unsigned char *out, size_t cap)
 {
     return export_public(k, out, cap);
 }
 
-int qsecp512k1_ecdsa_sign(const qsecp512k1_ecdsa_key *k,
-                          const unsigned char *m,
-                          size_t len,
-                          unsigned char *out,
-                          size_t cap,
+int qsecp512k1_ecdsa_sign(const qsecp512k1_ecdsa_key *k, const unsigned char *m,
+                          size_t len, unsigned char *out, size_t cap,
                           size_t *written)
 {
     if (!written)
@@ -200,7 +197,8 @@ int qsecp512k1_ecdsa_sign(const qsecp512k1_ecdsa_key *k,
         [&]
         {
             auto signature = k->value.sign(message(m, len));
-            if (signature.empty() || signature.size() > QSECP512K1_ECDSA_DER_MAX)
+            if (signature.empty() ||
+                signature.size() > QSECP512K1_ECDSA_DER_MAX)
             {
                 return QSECP512K1_OPERATION_FAILED;
             }
@@ -210,19 +208,17 @@ int qsecp512k1_ecdsa_sign(const qsecp512k1_ecdsa_key *k,
         });
 }
 
-int qsecp512k1_ecdsa_verify(const unsigned char *p,
-                            size_t plen,
-                            const unsigned char *m,
-                            size_t len,
-                            const unsigned char *sig,
-                            size_t slen)
+int qsecp512k1_ecdsa_verify(const unsigned char *p, size_t plen,
+                            const unsigned char *m, size_t len,
+                            const unsigned char *sig, size_t slen)
 {
     if (!p || (!m && len) || !sig)
     {
         return QSECP512K1_BAD_ARGUMENT;
     }
 
-    if (plen != QSECP512K1_COMPRESSED_BYTES || slen < 8 || slen > QSECP512K1_ECDSA_DER_MAX)
+    if (plen != QSECP512K1_COMPRESSED_BYTES || slen < 8 ||
+        slen > QSECP512K1_ECDSA_DER_MAX)
     {
         return QSECP512K1_REJECTED;
     }
@@ -230,17 +226,16 @@ int qsecp512k1_ecdsa_verify(const unsigned char *p,
     return guarded(
         [&]
         {
-            return curve512::verify_ecdsa({p, plen}, message(m, len), {sig, slen})
+            return curve512::verify_ecdsa({p, plen}, message(m, len),
+                                          {sig, slen})
                        ? QSECP512K1_OK
                        : QSECP512K1_REJECTED;
         });
 }
 
 int qsecp512k1_schnorr_sign(const qsecp512k1_schnorr_key *k,
-                            const unsigned char *m,
-                            size_t len,
-                            unsigned char *out,
-                            size_t cap)
+                            const unsigned char *m, size_t len,
+                            unsigned char *out, size_t cap)
 {
     if (!k || (!m && len) || !out)
     {
@@ -261,12 +256,9 @@ int qsecp512k1_schnorr_sign(const qsecp512k1_schnorr_key *k,
         });
 }
 
-int qsecp512k1_schnorr_verify(const unsigned char *p,
-                              size_t plen,
-                              const unsigned char *m,
-                              size_t len,
-                              const unsigned char *sig,
-                              size_t slen)
+int qsecp512k1_schnorr_verify(const unsigned char *p, size_t plen,
+                              const unsigned char *m, size_t len,
+                              const unsigned char *sig, size_t slen)
 {
     if (!p || (!m && len) || !sig)
     {
@@ -281,7 +273,8 @@ int qsecp512k1_schnorr_verify(const unsigned char *p,
     return guarded(
         [&]
         {
-            return curve512::verify_schnorr({p, plen}, message(m, len), {sig, slen})
+            return curve512::verify_schnorr({p, plen}, message(m, len),
+                                            {sig, slen})
                        ? QSECP512K1_OK
                        : QSECP512K1_REJECTED;
         });
@@ -296,12 +289,9 @@ void qsecp512k1_clear(void *data, size_t size)
 }
 
 int qsecp512k1_agreement_derive(const qsecp512k1_agreement_key *k,
-                                const unsigned char *peer,
-                                size_t plen,
-                                const unsigned char *context,
-                                size_t length,
-                                unsigned char *out,
-                                size_t cap)
+                                const unsigned char *peer, size_t plen,
+                                const unsigned char *context, size_t length,
+                                unsigned char *out, size_t cap)
 {
     if (!out)
     {
@@ -313,8 +303,8 @@ int qsecp512k1_agreement_derive(const qsecp512k1_agreement_key *k,
         return QSECP512K1_SHORT_BUFFER;
     }
     qsecp512k1_clear(out, QSECP512K1_SHARED_BYTES);
-    if (!k || !peer || plen != QSECP512K1_COMPRESSED_BYTES || !context || !length ||
-        length > QSECP512K1_CONTEXT_MAX)
+    if (!k || !peer || plen != QSECP512K1_COMPRESSED_BYTES || !context ||
+        !length || length > QSECP512K1_CONTEXT_MAX)
     {
         return QSECP512K1_BAD_ARGUMENT;
     }

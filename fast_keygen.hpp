@@ -1,14 +1,14 @@
-/*
- * qsecp512k1
- * Copyright (c) 2026 MORFMOD INC
- * SPDX-License-Identifier: MIT
- */
-
-/*
- * fast_keygen.hpp
+/*****************************************************************************
  *
- * Fixed-width private keys. Public points use compressed SEC encoding.
- */
+ *  fast_keygen.hpp
+ *
+ *  Fixed-width private keys. Public points use compressed SEC encoding.
+ *
+ *  Copyright (c) 2026 MORFMOD INC
+ *  SPDX-License-Identifier: MIT
+ *
+ ****************************************************************************/
+
 #ifndef LIBQSECP512K1_FAST_KEYGEN_HPP
 #define LIBQSECP512K1_FAST_KEYGEN_HPP
 
@@ -53,11 +53,11 @@ inline Proj variable(const Block &k, const Proj &point)
         }
     }
 #else
-    std::array<Proj,16> table{};
+    std::array<Proj, 16> table{};
     table[1] = point;
     for (unsigned i = 2; i != 16; ++i)
     {
-        table[i] = add(table[i-1], point);
+        table[i] = add(table[i - 1], point);
     }
     for (Byte b : k)
     {
@@ -93,13 +93,17 @@ inline Proj validated_peer(const support::Bytes &wire)
     Context c(BN_CTX_new(), BN_CTX_free);
     check(bool(c), "peer context");
     Point q = read_compressed(g, wire, c.get());
-    check(EC_POINT_is_on_curve(support::checked_group(), q.get(), c.get()) == 1 && !EC_POINT_is_at_infinity(support::checked_group(), q.get()), "peer point");
-    std::array<Byte,129> raw{};
+    check(EC_POINT_is_on_curve(support::checked_group(), q.get(), c.get()) ==
+                  1 &&
+              !EC_POINT_is_at_infinity(support::checked_group(), q.get()),
+          "peer point");
+    std::array<Byte, 129> raw{};
     check(EC_POINT_point2oct(g, q.get(), POINT_CONVERSION_UNCOMPRESSED,
-                            raw.data(), raw.size(), c.get()) == raw.size(), "peer point");
+                             raw.data(), raw.size(), c.get()) == raw.size(),
+          "peer point");
     Block x{}, y{};
-    std::copy_n(raw.begin()+1, 64, x.begin());
-    std::copy_n(raw.begin()+65, 64, y.begin());
+    std::copy_n(raw.begin() + 1, 64, x.begin());
+    std::copy_n(raw.begin() + 65, 64, y.begin());
     return {fixed_base::unpack(x), fixed_base::unpack(y), fixed_base::one};
 }
 
@@ -109,12 +113,12 @@ inline void shared_x(Block &out, const Scalar &d, const Proj &peer)
     Scratch<PublicKey> point;
     k.value = bytes(d);
     point.value = fixed_base::compress(variable(k.value, peer));
-    std::copy_n(point.value.begin()+1, 64, out.begin());
+    std::copy_n(point.value.begin() + 1, 64, out.begin());
 }
 
 inline void new_pair(Scalar &d, PublicKey &pub)
 {
-    Scratch<std::array<Block,2>> random;
+    Scratch<std::array<Block, 2>> random;
     for (auto &block : random.value)
     {
         check(RAND_priv_bytes(block.data(), 64) == 1, "key randomness");
@@ -126,11 +130,20 @@ inline void new_pair(Scalar &d, PublicKey &pub)
     Scratch<PublicKey> opposite;
     opposite.value = generator(parity(d, 1));
     opposite.value[0] ^= 1;
-    fixed_base::require_status(Word(CRYPTO_memcmp(pub.data(), opposite.value.data(),
-                                                pub.size()) == 0), "key pair");
+    fixed_base::require_status(
+        Word(CRYPTO_memcmp(pub.data(), opposite.value.data(), pub.size()) == 0),
+        "key pair");
     fixed_base::publish(pub);
     support::Bytes enc(pub.begin(), pub.end());
-    { qsecp512k1::Context vc(BN_CTX_new(), BN_CTX_free); auto vp = qsecp512k1::read_compressed(support::checked_group(), enc, vc.get()); check(EC_POINT_is_on_curve(support::checked_group(), vp.get(), vc.get()) == 1 && !EC_POINT_is_at_infinity(support::checked_group(), vp.get()), "key pair point"); }
+    {
+        qsecp512k1::Context vc(BN_CTX_new(), BN_CTX_free);
+        auto vp = qsecp512k1::read_compressed(support::checked_group(), enc,
+                                              vc.get());
+        check(EC_POINT_is_on_curve(support::checked_group(), vp.get(),
+                                   vc.get()) == 1 &&
+                  !EC_POINT_is_at_infinity(support::checked_group(), vp.get()),
+              "key pair point");
+    }
 }
 } // namespace curve512::secret
 

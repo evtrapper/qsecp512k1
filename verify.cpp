@@ -1,14 +1,13 @@
-/*
- * qsecp512k1
- * Copyright (c) 2026 MORFMOD INC
- * SPDX-License-Identifier: MIT
- */
-
-/*
- * verify.cpp
+/*****************************************************************************
  *
- * Verify the parameter record and reproduce the public fixtures.
- */
+ *  verify.cpp
+ *
+ *  Verify the parameter record and reproduce the public fixtures.
+ *
+ *  Copyright (c) 2026 MORFMOD INC
+ *  SPDX-License-Identifier: MIT
+ *
+ ****************************************************************************/
 
 #include "qsecp512k1.hpp"
 
@@ -144,7 +143,8 @@ struct Z
     Z inverse(const Z &p) const
     {
         Z r;
-        check(BN_mod_inverse(r.raw(), raw(), p.raw(), ctx) != nullptr, "nonunit");
+        check(BN_mod_inverse(r.raw(), raw(), p.raw(), ctx) != nullptr,
+              "nonunit");
         check((r * (*this)) % p == 1, "inverse check");
         return r;
     }
@@ -167,7 +167,8 @@ struct Curve
     bool contains(const XY &u) const
     {
         auto &[x, y] = u;
-        return x >= 0 && x < m && y >= 0 && y < m && (y * y - x * x * x - a * x - b) % m == 0;
+        return x >= 0 && x < m && y >= 0 && y < m &&
+               (y * y - x * x * x - a * x - b) % m == 0;
     }
 
     Affine add(const Affine &u, const Affine &v) const
@@ -247,7 +248,8 @@ void verify(const std::vector<Step> &steps)
     check(!steps.empty() && steps.front().m == P && steps.front().q == N,
           "wrong proof targets");
     auto &root = steps.front();
-    check(root.a == 0 && root.b == 7 && root.x == G.x && root.y == G.y, "wrong root domain");
+    check(root.a == 0 && root.b == 7 && root.x == G.x && root.y == G.y,
+          "wrong root domain");
     Z known = steps.back().q;
     check(known >= 2 && BN_num_bits(known.raw()) <= 32, "terminal range");
     uint64_t v = BN_get_word(known.raw());
@@ -269,7 +271,8 @@ void verify(const std::vector<Step> &steps)
         check(!curve.mul(q, base), "order witness");
         known = m;
     }
-    check(known == P && N < top && N > top / 2 && P == top - (Z(1) << 64) - 4404797,
+    check(known == P && N < top && N > top / 2 &&
+              P == top - (Z(1) << 64) - 4404797,
           "domain size");
     Z delta = N + N - P - 1;
     check(delta > 0 && delta * delta > Z(4) * P, "Hasse upper bound");
@@ -304,11 +307,14 @@ void verify_origin()
     check(H.x == wanted && H.y % 2 == 0 && BN_num_bits(H.x.raw()) == 166,
           "wrong half-generator X");
     const Z oldp = top - (Z(1) << 64) - 428393;
-    check((wanted * wanted * wanted + 7).powmod((oldp - 1) / 2, oldp) == oldp - 1,
+    check((wanted * wanted * wanted + 7).powmod((oldp - 1) / 2, oldp) ==
+              oldp - 1,
           "v4 incompatibility");
     auto both = derive(P);
-    check(both && both->first == H && both->second == G && E.contains(H), "derivation");
-    check(E.add(H, H) == G && E.mul((N + 1) / 2, G) == H, "forward and reverse doubling");
+    check(both && both->first == H && both->second == G && E.contains(H),
+          "derivation");
+    check(E.add(H, H) == G && E.mul((N + 1) / 2, G) == H,
+          "forward and reverse doubling");
     check(!E.mul(N, H), "nH must be infinity");
     std::cout
         << "PASS  Exact 166-bit X, v4 nonresidue, G = 2H, [(n+1)/2]G = H, nH = infinity\n";
@@ -326,14 +332,13 @@ void verify_family()
         int matches = 0, root = -1;
         for (int bit : {0, 1})
         {
-            check(
-                EC_POINT_set_compressed_coordinates(ref.get(), h.get(), H.x.raw(), bit, ctx) ==
-                        1 &&
-                    EC_POINT_is_on_curve(ref.get(), h.get(), ctx) == 1 &&
-                    EC_POINT_dbl(ref.get(), out.get(), h.get(), ctx) == 1,
-                "reference half-generator");
-            int cmp =
-                EC_POINT_cmp(ref.get(), out.get(), EC_GROUP_get0_generator(ref.get()), ctx);
+            check(EC_POINT_set_compressed_coordinates(
+                      ref.get(), h.get(), H.x.raw(), bit, ctx) == 1 &&
+                      EC_POINT_is_on_curve(ref.get(), h.get(), ctx) == 1 &&
+                      EC_POINT_dbl(ref.get(), out.get(), h.get(), ctx) == 1,
+                  "reference half-generator");
+            int cmp = EC_POINT_cmp(ref.get(), out.get(),
+                                   EC_GROUP_get0_generator(ref.get()), ctx);
             check(cmp >= 0, "reference point comparison");
             if (cmp == 0)
             {
@@ -343,9 +348,10 @@ void verify_family()
         }
         check(matches == 1 && root == 0,
               "shared abscissa does not reproduce reference generator");
-        std::cout << "PASS  " << (id == NID_secp224k1 ? "secp224k1" : "secp256k1")
-                  << " 2H = published G with shared Hx and " << (root ? "odd" : "even")
-                  << " Hy\n";
+        std::cout << "PASS  "
+                  << (id == NID_secp224k1 ? "secp224k1" : "secp256k1")
+                  << " 2H = published G with shared Hx and "
+                  << (root ? "odd" : "even") << " Hy\n";
     }
 }
 
@@ -388,7 +394,8 @@ void replay()
             continue;
         }
         ++count;
-        if (Z(7).powmod((p - 1) / 2, p) != p - 1 || Z(7).powmod((p - 1) / 3, p) == 1)
+        if (Z(7).powmod((p - 1) / 2, p) != p - 1 ||
+            Z(7).powmod((p - 1) / 3, p) == 1)
         {
             continue;
         }
@@ -497,11 +504,12 @@ void crosscheck(const EC_GROUP *group, std::ostream *csv)
     const auto *base = EC_GROUP_get0_generator(group);
     auto point = new_point(group);
     auto a = hex_integer("0"), b = hex_integer("7");
-    Group bare(EC_GROUP_new_curve_GFp(P.raw(), a.get(), b.get(), ctx), EC_GROUP_free);
+    Group bare(EC_GROUP_new_curve_GFp(P.raw(), a.get(), b.get(), ctx),
+               EC_GROUP_free);
     check(bool(bare), "bare curve");
     auto plain = new_point(bare.get()), out = new_point(bare.get());
-    check(EC_POINT_set_affine_coordinates(bare.get(), plain.get(), G.x.raw(), Y.raw(), ctx) ==
-              1,
+    check(EC_POINT_set_affine_coordinates(bare.get(), plain.get(), G.x.raw(),
+                                          Y.raw(), ctx) == 1,
           "bare generator");
     const Z scalars[] = {0,
                          1,
@@ -527,9 +535,11 @@ void crosscheck(const EC_GROUP *group, std::ostream *csv)
     for (const Z &k : scalars)
     {
         auto v = E.mul(k, G);
-        check(EC_POINT_mul(group, point.get(), k.raw(), nullptr, nullptr, ctx) == 1,
+        check(EC_POINT_mul(group, point.get(), k.raw(), nullptr, nullptr,
+                           ctx) == 1,
               "generator multiplication");
-        check(EC_POINT_mul(bare.get(), out.get(), nullptr, plain.get(), k.raw(), ctx) == 1,
+        check(EC_POINT_mul(bare.get(), out.get(), nullptr, plain.get(), k.raw(),
+                           ctx) == 1,
               "bare multiplication");
         check((!v) == (k == 0 || k == N), "infinity mismatch");
         if (!v)
@@ -564,24 +574,29 @@ void crosscheck(const EC_GROUP *group, std::ostream *csv)
               std::pair{static_cast<const EC_GROUP *>(bare.get()), out.get()}})
         {
             Z x, y;
-            check(EC_POINT_get_affine_coordinates(curve, result, x.raw(), y.raw(), ctx) == 1 &&
+            check(EC_POINT_get_affine_coordinates(curve, result, x.raw(),
+                                                  y.raw(), ctx) == 1 &&
                       x == v->x && y == v->y,
                   "coordinate mismatch");
         }
         auto buf = compressed(group, point.get(), ctx);
         auto parsed = read_compressed(group, buf, ctx);
-        check(EC_POINT_cmp(group, point.get(), parsed.get(), ctx) == 0, "round trip");
+        check(EC_POINT_cmp(group, point.get(), parsed.get(), ctx) == 0,
+              "round trip");
         if (csv)
         {
-            *csv << k.hex(128) << ',' << v->x.hex(128) << ',' << v->y.hex(128) << ','
-                 << (v->y % 2 == 0 ? "02" : "03") << v->x.hex(128) << '\n';
+            *csv << k.hex(128) << ',' << v->x.hex(128) << ',' << v->y.hex(128)
+                 << ',' << (v->y % 2 == 0 ? "02" : "03") << v->x.hex(128)
+                 << '\n';
         }
     }
-    std::cout << "PASS  " << std::size(scalars)
-              << " public scalar tests against OpenSSL with and without declared order\n";
+    std::cout
+        << "PASS  " << std::size(scalars)
+        << " public scalar tests against OpenSSL with and without declared order\n";
     auto buf = compressed(group, base, ctx);
     Integer encoded_x(BN_bin2bn(buf.data() + 1, 64, nullptr), BN_free);
-    check(buf.front() == 2 && encoded_x && BN_cmp(encoded_x.get(), G.x.raw()) == 0,
+    check(buf.front() == 2 && encoded_x &&
+              BN_cmp(encoded_x.get(), G.x.raw()) == 0,
           "unexpected G encoding");
     auto reject = [&](const auto &data)
     {
@@ -606,47 +621,47 @@ void crosscheck(const EC_GROUP *group, std::ostream *csv)
 
 void write_params(const EC_GROUP *group)
 {
-    std::unique_ptr<BIO, decltype(&BIO_free)> file(BIO_new_file("qsecp512k1.pem", "wb"),
-                                                   BIO_free);
+    std::unique_ptr<BIO, decltype(&BIO_free)> file(
+        BIO_new_file("qsecp512k1.pem", "wb"), BIO_free);
     int len = i2d_ECPKParameters(group, nullptr);
     check(len > 0, "DER size");
     std::vector<unsigned char> der(len);
     auto *cursor = der.data();
     check(i2d_ECPKParameters(group, &cursor) == len, "encode DER");
-    check(file && PEM_write_bio(file.get(), "EC PARAMETERS", "", der.data(), len) > 0 &&
+    check(file &&
+              PEM_write_bio(file.get(), "EC PARAMETERS", "", der.data(), len) >
+                  0 &&
               BIO_flush(file.get()) == 1,
           "write PEM");
     file.reset(BIO_new_file("qsecp512k1.pem", "rb"));
     check(bool(file), "read PEM");
     unsigned char *data = nullptr;
     long size = 0;
-    check(PEM_bytes_read_bio(&data,
-                             &size,
-                             nullptr,
-                             "EC PARAMETERS",
-                             file.get(),
-                             nullptr,
-                             nullptr) == 1,
+    check(PEM_bytes_read_bio(&data, &size, nullptr, "EC PARAMETERS", file.get(),
+                             nullptr, nullptr) == 1,
           "decode PEM");
     const unsigned char *input = data;
     Group decoded(d2i_ECPKParameters(nullptr, &input, size), EC_GROUP_free);
     bool complete = input == data + size;
     OPENSSL_free(data);
     check(complete && size == len, "DER length");
-    check(decoded && EC_GROUP_cmp(group, decoded.get(), ctx) == 0, "PEM mismatch");
+    check(decoded && EC_GROUP_cmp(group, decoded.get(), ctx) == 0,
+          "PEM mismatch");
     std::ofstream json("domain.json");
     json << "{\n  \"id\": \"qsecp512k1\",\n  \"status\": \"experimental\",\n"
          << "  \"p_hex\": \"" << P.hex() << "\",\n  \"a\": 0,\n  \"b\": 7,\n"
-         << "  \"Hx_hex\": \"" << H.x.hex() << "\",\n  \"Hy_hex\": \"" << H.y.hex(128)
-         << "\",\n"
+         << "  \"Hx_hex\": \"" << H.x.hex() << "\",\n  \"Hy_hex\": \""
+         << H.y.hex(128) << "\",\n"
          << "  \"derivation\": \"G = 2H with even Gy\",\n"
-         << "  \"Gx_hex\": \"" << G.x.hex(128) << "\",\n  \"Gy_hex\": \"" << Y.hex(128)
-         << "\",\n"
-         << "  \"n_hex\": \"" << N.hex() << "\",\n  \"h\": 1,\n  \"trace_hex\": \""
-         << (P + 1 - N).hex() << "\"\n}\n";
+         << "  \"Gx_hex\": \"" << G.x.hex(128) << "\",\n  \"Gy_hex\": \""
+         << Y.hex(128) << "\",\n"
+         << "  \"n_hex\": \"" << N.hex()
+         << "\",\n  \"h\": 1,\n  \"trace_hex\": \"" << (P + 1 - N).hex()
+         << "\"\n}\n";
     json.close();
     check(bool(json), "write JSON");
-    std::cout << "PASS  Exported domain.json, vectors.csv and round-tripped qsecp512k1.pem\n";
+    std::cout
+        << "PASS  Exported domain.json, vectors.csv and round-tripped qsecp512k1.pem\n";
 }
 } // namespace
 int main(int argc, char **argv)

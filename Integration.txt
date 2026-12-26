@@ -79,5 +79,5 @@ interop.cpp uses two explicitly selected shared libraries. It checks all
 signatures in both directions over eight messages. It also checks the
 agreement output for two contexts. All private handles are destroyed by
 the release that allocated them. Use a trusted 7.0.0, 8.0.0,
-8.1.0 or 8.1.0+glv.1 library first and 8.1.0+epyc.2 second. Build
-each from its matching source. This package contains no binaries.
+8.1.0, 8.1.0+glv.1 or 8.1.0+epyc.2 library first and 8.1.0+epyc.3
+second. Build each from its matching source. This package contains no binaries.

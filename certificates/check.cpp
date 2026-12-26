@@ -1,14 +1,13 @@
-/*
- * qsecp512k1
- * Copyright (c) 2026 MORFMOD INC
- * SPDX-License-Identifier: MIT
- */
-
-/*
- * qsecp512k1 by MORFMOD
- * Standalone C++23 verification of the public elliptic primality certificates.
- * No library arithmetic or signing code is used. Public data only.
- */
+/*****************************************************************************
+ *
+ *  check.cpp
+ *
+ *  Standalone verifier for the public domain certificates.
+ *
+ *  Copyright (c) 2026 MORFMOD INC
+ *  SPDX-License-Identifier: MIT
+ *
+ ****************************************************************************/
 
 #include <array>
 #include <bit>
@@ -164,7 +163,8 @@ Natural hex(const std::string &s)
     for (unsigned i = 0; i < s.size(); ++i)
     {
         char ch = s[s.size() - 1 - i];
-        require(('0' <= ch && ch <= '9') || ('A' <= ch && ch <= 'F'), "hex digit");
+        require(('0' <= ch && ch <= '9') || ('A' <= ch && ch <= 'F'),
+                "hex digit");
         Word digit = ch <= '9' ? ch - '0' : ch - 'A' + 10;
         x.v[i / 8] |= digit << (4 * (i % 8));
     }
@@ -226,7 +226,8 @@ Point plus_base(const Point &p, const Row &r)
 
 void on_curve(const Row &r)
 {
-    require(r.x < r.m && r.y < r.m && r.a < r.m && r.b < r.m, "coordinate range");
+    require(r.x < r.m && r.y < r.m && r.a < r.m && r.b < r.m,
+            "coordinate range");
     Natural rhs = ((r.x * r.x % r.m + r.a) % r.m * r.x + r.b) % r.m;
     require(r.y * r.y % r.m == rhs, "point equation");
 }
@@ -240,7 +241,8 @@ void check_row(const Row &r, const Natural &known_prime)
     on_curve(r);
     Natural a3 = (r.a * r.a % m) * r.a % m;
     Natural b2 = r.b * r.b % m;
-    require(unit(Natural(6) * (Natural(4) * a3 + Natural(27) * b2), m), "singular");
+    require(unit(Natural(6) * (Natural(4) * a3 + Natural(27) * b2), m),
+            "singular");
 
     // Prove (q - 1)Q = -Q. Every denominator is a factor of the final
     // Z, so one gcd check rules out exceptional intermediate operations.
@@ -283,7 +285,8 @@ std::vector<Row> parse(const std::string &data, unsigned count)
     {
         std::istringstream stream(line);
         std::string m, q, a, b, x, y, extra;
-        require(bool(stream >> m >> q >> a >> b >> x >> y) && !(stream >> extra),
+        require(bool(stream >> m >> q >> a >> b >> x >> y) &&
+                    !(stream >> extra),
                 "six hexadecimal integers required per row");
         rows.push_back({hex(m), hex(q), hex(a), hex(b), hex(x), hex(y)});
     }
@@ -349,14 +352,16 @@ void check_domain(const Row &root)
     offset.v[2] = 1;
     require(p == top - offset - 4404797, "field formula");
     require(root.a == 0 && root.b == 7 && root.x == field("Gx_hex") &&
-                root.y == field("Gy_hex") && !root.y.bit(0), "generator binding");
+                root.y == field("Gy_hex") && !root.y.bit(0),
+            "generator binding");
     Row h{p, n, 0, 7, field("Hx_hex"), field("Hy_hex")};
     on_curve(h);
     require(h.x.bits() == 166 && !h.y.bit(0), "half generator");
     Point g = twice({h.x, h.y, 1}, h);
     Natural zz = g.z * g.z % p;
     require(unit(g.z, p) && g.x == root.x * zz % p &&
-                g.y == (root.y * zz % p) * g.z % p, "G = 2H");
+                g.y == (root.y * zz % p) * g.z % p,
+            "G = 2H");
     Natural t = field("trace_hex");
     require(n + t == p + 1 && t * t <= Natural(4) * p, "trace");
     require(n + n > p + 1, "Hasse gap sign");
@@ -373,20 +378,23 @@ try
         std::string kind = argv[1];
         require(kind == "--p" || kind == "--n", "use --p FILE or --n FILE");
         bool field_prime = kind == "--p";
-        std::vector<Row> proof = parse(read_file(argv[2]), field_prime ? 14 : 13);
+        std::vector<Row> proof =
+            parse(read_file(argv[2]), field_prime ? 14 : 13);
         prove(proof, field(field_prime ? "p_hex" : "n_hex"));
         if (field_prime)
         {
             check_domain(proof.front());
         }
-        std::cout << "PASS  " << kind.substr(2) << " prime, " << proof.size() << " rows\n";
+        std::cout << "PASS  " << kind.substr(2) << " prime, " << proof.size()
+                  << " rows\n";
         return 0;
     }
     require(argc == 1, "usage: check [--p FILE | --n FILE]");
     require(read_file("domain.json") == domain + 1, "domain.json changed");
     std::string p = read_file("certificates/p.cert");
     std::string n = read_file("certificates/n.cert");
-    require(read_file("proof.inc") == "R\"proof(\n" + p + ")proof\"\n", "proof.inc mismatch");
+    require(read_file("proof.inc") == "R\"proof(\n" + p + ")proof\"\n",
+            "proof.inc mismatch");
     require(p.substr(p.find('\n') + 1) == n, "certificate suffix mismatch");
     std::vector<Row> rows = parse(p, 14);
     prove(parse(n, 13), field("n_hex"));

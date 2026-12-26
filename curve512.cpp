@@ -1,14 +1,13 @@
-/*
- * qsecp512k1
- * Copyright (c) 2026 MORFMOD INC
- * SPDX-License-Identifier: MIT
- */
-
-/*
- * curve512.cpp
+/*****************************************************************************
  *
- * Key management, signature processing and key agreement.
- */
+ *  curve512.cpp
+ *
+ *  Key management, signature processing and key agreement.
+ *
+ *  Copyright (c) 2026 MORFMOD INC
+ *  SPDX-License-Identifier: MIT
+ *
+ ****************************************************************************/
 
 #include "curve512.hpp"
 #include "evp_support.hpp"
@@ -74,9 +73,11 @@ PublicKey encode(const detail::Material *k)
     return k->pub;
 }
 
-Integer legacy_challenge(Input r, Input x, Input msg, const BIGNUM *n, BN_CTX *ctx)
+Integer legacy_challenge(Input r, Input x, Input msg, const BIGNUM *n,
+                         BN_CTX *ctx)
 {
-    constexpr std::string_view tag = "EVTRAPPER-secp512k1-v1/Schnorr-SHA512/v1/challenge";
+    constexpr std::string_view tag =
+        "EVTRAPPER-secp512k1-v1/Schnorr-SHA512/v1/challenge";
     Digest d(EVP_MD_CTX_new(), EVP_MD_CTX_free);
     XOnly hash{};
     unsigned length = 0;
@@ -85,7 +86,8 @@ Integer legacy_challenge(Input r, Input x, Input msg, const BIGNUM *n, BN_CTX *c
               EVP_DigestUpdate(d.get(), r.data(), r.size()) == 1 &&
               EVP_DigestUpdate(d.get(), x.data(), x.size()) == 1 &&
               EVP_DigestUpdate(d.get(), msg.data(), msg.size()) == 1 &&
-              EVP_DigestFinal_ex(d.get(), hash.data(), &length) == 1 && length == 64,
+              EVP_DigestFinal_ex(d.get(), hash.data(), &length) == 1 &&
+              length == 64,
           "challenge digest");
     Integer e(BN_bin2bn(hash.data(), 64, nullptr), BN_free);
     check(e && BN_nnmod(e.get(), e.get(), n, ctx) == 1, "challenge reduction");
@@ -141,17 +143,20 @@ struct Verifier
         const EC_GROUP *g = checked_group();
 #ifdef CURVE512_GLV_X64
         if (public_verify::glv_enabled())
-            return public_verify::fast_glv::project_decoded(g,a,affine,b,c,prepared.get());
+            return public_verify::fast_glv::project_decoded(g, a, affine, b, c,
+                                                            prepared.get());
 #endif
         return table ? table->project(g, a, b, c)
                      : public_verify::project_selected(g, a, point.get(), b, c);
     }
 #endif
-    void equation(EC_POINT *dest, const BIGNUM *a, const BIGNUM *b, BN_CTX *c) const
+    void equation(EC_POINT *dest, const BIGNUM *a, const BIGNUM *b,
+                  BN_CTX *c) const
     {
         const EC_GROUP *g = checked_group();
 #ifdef CURVE512_NO_TABLES
-        check(EC_POINT_mul(g, dest, a, point.get(), b, c) == 1, "verification equation");
+        check(EC_POINT_mul(g, dest, a, point.get(), b, c) == 1,
+              "verification equation");
 #else
         if (table)
         {
@@ -172,7 +177,8 @@ struct PublicKeys
     Verifier *get(Input wire, BN_CTX *c, bool ecdsa = false)
     {
         const EC_GROUP *g = checked_group();
-        for (std::list<Verifier>::iterator i = keys.begin(); i != keys.end(); ++i)
+        for (std::list<Verifier>::iterator i = keys.begin(); i != keys.end();
+             ++i)
         {
             if (!std::ranges::equal(wire, i->encoded))
             {
@@ -183,14 +189,17 @@ struct PublicKeys
 #ifdef CURVE512_GLV_X64
             if (public_verify::glv_enabled())
             {
-                if (i->hits==4 && !i->prepared)
-                    i->prepared=std::make_unique<public_verify::fast_glv::CachedTable>(i->affine);
+                if (i->hits == 4 && !i->prepared)
+                    i->prepared =
+                        std::make_unique<public_verify::fast_glv::CachedTable>(
+                            i->affine);
                 return &*i;
             }
 #endif
             if (i->hits == 4 && !i->table)
             {
-                i->table = std::make_unique<public_verify::Table>(g, i->point.get(), c);
+                i->table = std::make_unique<public_verify::Table>(
+                    g, i->point.get(), c);
             }
 #endif
             return &*i;
@@ -203,16 +212,19 @@ struct PublicKeys
 #ifdef CURVE512_GLV_X64
         if (public_verify::glv_enabled())
         {
-            if (wire.size()!=65 || !public_verify::fast_glv::decode_affine(wire.data(),next.affine))
+            if (wire.size() != 65 || !public_verify::fast_glv::decode_affine(
+                                         wire.data(), next.affine))
                 return nullptr;
         }
         else
 #endif
         {
-            next.point=decode(g,wire,c);
-            if (!next.point) return nullptr;
+            next.point = decode(g, wire, c);
+            if (!next.point)
+                return nullptr;
 #ifdef CURVE512_NO_TABLES
-            if (ecdsa) next.provider=import_point(next.point.get(),c);
+            if (ecdsa)
+                next.provider = import_point(next.point.get(), c);
 #endif
         }
         std::copy(wire.begin(), wire.end(), next.encoded.begin());
@@ -241,19 +253,21 @@ namespace
 {
 constexpr std::string_view aux_tag = "secp512k1-v5/Schnorr512/v1/aux";
 constexpr std::string_view nonce_tag = "secp512k1-v5/Schnorr512/v1/nonce";
-constexpr std::string_view challenge_tag = "secp512k1-v5/Schnorr512/v1/challenge";
+constexpr std::string_view challenge_tag =
+    "secp512k1-v5/Schnorr512/v1/challenge";
 
-void tagged_hash(XOnly &result, std::string_view label, std::initializer_list<Input> fields)
+void tagged_hash(XOnly &result, std::string_view label,
+                 std::initializer_list<Input> fields)
 {
     XOnly tag{};
     unsigned int count = 0;
     Digest ctx(EVP_MD_CTX_new(), EVP_MD_CTX_free);
-    check(
-        ctx &&
-            EVP_Digest(label.data(), label.size(), tag.data(), &count, EVP_sha512(), nullptr) ==
-                1 &&
-            count == 64 && EVP_DigestInit_ex(ctx.get(), EVP_sha512(), nullptr) == 1,
-        "tag hash");
+    check(ctx &&
+              EVP_Digest(label.data(), label.size(), tag.data(), &count,
+                         EVP_sha512(), nullptr) == 1 &&
+              count == 64 &&
+              EVP_DigestInit_ex(ctx.get(), EVP_sha512(), nullptr) == 1,
+          "tag hash");
     for (int i = 0; i < 2; ++i)
     {
         check(EVP_DigestUpdate(ctx.get(), tag.data(), 64) == 1, "tag prefix");
@@ -263,26 +277,26 @@ void tagged_hash(XOnly &result, std::string_view label, std::initializer_list<In
     {
         if (!bytes.empty())
         {
-            check(EVP_DigestUpdate(ctx.get(), bytes.data(), bytes.size()) == 1, "hash bytes");
+            check(EVP_DigestUpdate(ctx.get(), bytes.data(), bytes.size()) == 1,
+                  "hash bytes");
         }
     }
-    check(EVP_DigestFinal_ex(ctx.get(), result.data(), &count) == 1 && count == 64,
+    check(EVP_DigestFinal_ex(ctx.get(), result.data(), &count) == 1 &&
+              count == 64,
           "tagged digest");
 }
 
-Integer challenge(Input r,
-                  Input pk,
-                  Input message,
-                  const BIGNUM *order,
-                  BN_CTX *ctx,
-                  bool v4 = false)
+Integer challenge(Input r, Input pk, Input message, const BIGNUM *order,
+                  BN_CTX *ctx, bool v4 = false)
 {
     XOnly digest{};
     tagged_hash(digest,
-                v4 ? "EVTRAPPER-secp512k1-v1/Schnorr512/v1/challenge" : challenge_tag,
+                v4 ? "EVTRAPPER-secp512k1-v1/Schnorr512/v1/challenge"
+                   : challenge_tag,
                 {r, pk, message});
     Integer e(BN_bin2bn(digest.data(), 64, nullptr), BN_free);
-    check(e && BN_nnmod(e.get(), e.get(), order, ctx) == 1, "challenge reduction");
+    check(e && BN_nnmod(e.get(), e.get(), order, ctx) == 1,
+          "challenge reduction");
     return e;
 }
 
@@ -299,10 +313,11 @@ static Signature sign_impl(const secret::Scalar &input, Input msg,
         XOnly t, mask, random, e;
         PublicKey point;
     };
+
     secret::Scratch<Work> scratch;
     auto &w = scratch.value;
     XOnly pub{}, rx{};
-    std::copy_n(pubkey.begin()+1, 64, pub.begin());
+    std::copy_n(pubkey.begin() + 1, 64, pub.begin());
     w.d = secret::parity(input, pubkey[0] & 1u);
     w.t = secret::bytes(w.d);
     tagged_hash(w.mask, aux_tag, {aux});
@@ -315,13 +330,14 @@ static Signature sign_impl(const secret::Scalar &input, Input msg,
     fixed_base::require_status(secret::nonzero(w.k), "invalid Schnorr nonce");
     w.point = secret::generator(w.k);
     w.k = secret::parity(w.k, w.point[0] & 1u);
-    std::copy_n(w.point.begin()+1, 64, rx.begin());
+    std::copy_n(w.point.begin() + 1, 64, rx.begin());
     tagged_hash(w.e, challenge_tag, {rx, pub, msg});
-    w.s = secret::sum(w.k, secret::product(secret::reduce(secret::load(w.e)), w.d));
+    w.s = secret::sum(w.k,
+                      secret::product(secret::reduce(secret::load(w.e)), w.d));
     Signature out{};
     std::copy(rx.begin(), rx.end(), out.begin());
     auto s = secret::bytes(w.s);
-    std::copy(s.begin(), s.end(), out.begin()+64);
+    std::copy(s.begin(), s.end(), out.begin() + 64);
     fixed_base::publish(out);
     check(verify_schnorr(pub, msg, out), "signature self-check");
     return out;
@@ -444,7 +460,8 @@ static bool verify_impl(Input pk, Input msg, Input sig, Profile version)
     }
 
     Integer e = legacy ? legacy_challenge(sig.first(64), pk, msg, n, c.get())
-                       : challenge(sig.first(64), pk, msg, n, c.get(), version == Profile::v4);
+                       : challenge(sig.first(64), pk, msg, n, c.get(),
+                                   version == Profile::v4);
     if (legacy && BN_is_zero(e.get()))
     {
         return false;
@@ -453,8 +470,10 @@ static bool verify_impl(Input pk, Input msg, Input sig, Profile version)
 #ifdef CURVE512_FIXED_BASE
     if (current)
     {
-        const fixed_base::Proj result = current->project(s.get(), e.get(), c.get());
-        return current->record(public_verify::matches_schnorr(g, result, rx.get(), c.get()));
+        const fixed_base::Proj result =
+            current->project(s.get(), e.get(), c.get());
+        return current->record(
+            public_verify::matches_schnorr(g, result, rx.get(), c.get()));
     }
 #endif
     Point r = new_point(g);
@@ -464,7 +483,8 @@ static bool verify_impl(Input pk, Input msg, Input sig, Profile version)
     }
     else
     {
-        check(EC_POINT_mul(g, r.get(), s.get(), previous.get(), e.get(), c.get()) == 1,
+        check(EC_POINT_mul(g, r.get(), s.get(), previous.get(), e.get(),
+                           c.get()) == 1,
               "legacy Schnorr");
     }
 
@@ -473,7 +493,8 @@ static bool verify_impl(Input pk, Input msg, Input sig, Profile version)
         return false;
     }
     std::vector<unsigned char> enc = compressed(g, r.get(), c.get());
-    bool ok = enc[0] == 2 && std::equal(enc.begin() + 1, enc.end(), sig.begin());
+    bool ok =
+        enc[0] == 2 && std::equal(enc.begin() + 1, enc.end(), sig.begin());
     return current ? current->record(ok) : ok;
 }
 
@@ -535,16 +556,23 @@ bool verify_ecdsa(Input b, Input m, Input sig)
     const BIGNUM *r = ECDSA_SIG_get0_r(value.get());
     XOnly digest{};
     unsigned length = 0;
-    check(EVP_Digest(m.data(), m.size(), digest.data(), &length, EVP_sha512(), nullptr) == 1 &&
+    check(EVP_Digest(m.data(), m.size(), digest.data(), &length, EVP_sha512(),
+                     nullptr) == 1 &&
               length == 64,
           "message hash");
-    Integer z(BN_bin2bn(digest.data(), 64, nullptr), BN_free), u(BN_new(), BN_free);
+    Integer z(BN_bin2bn(digest.data(), 64, nullptr), BN_free),
+        u(BN_new(), BN_free);
 #ifdef CURVE512_FIXED_BASE
-    Integer w(public_verify::inverse_public(nullptr, ECDSA_SIG_get0_s(value.get()), n, c.get()), BN_free);
+    Integer w(public_verify::inverse_public(
+                  nullptr, ECDSA_SIG_get0_s(value.get()), n, c.get()),
+              BN_free);
 #else
-    Integer w(BN_mod_inverse(nullptr, ECDSA_SIG_get0_s(value.get()), n, c.get()), BN_free);
+    Integer w(
+        BN_mod_inverse(nullptr, ECDSA_SIG_get0_s(value.get()), n, c.get()),
+        BN_free);
 #endif
-    check(z && u && w && BN_mod_mul(z.get(), z.get(), w.get(), n, c.get()) == 1 &&
+    check(z && u && w &&
+              BN_mod_mul(z.get(), z.get(), w.get(), n, c.get()) == 1 &&
               BN_mod_mul(u.get(), r, w.get(), n, c.get()) == 1,
           "ECDSA coefficients");
 #ifdef CURVE512_FIXED_BASE
@@ -557,7 +585,8 @@ bool verify_ecdsa(Input b, Input m, Input sig)
     {
         return false;
     }
-    check(EC_POINT_get_affine_coordinates(group, q.get(), z.get(), nullptr, c.get()) == 1 &&
+    check(EC_POINT_get_affine_coordinates(group, q.get(), z.get(), nullptr,
+                                          c.get()) == 1 &&
               BN_nnmod(z.get(), z.get(), n, c.get()) == 1,
           "ECDSA result");
     return key->record(BN_cmp(z.get(), r) == 0);
@@ -603,7 +632,8 @@ SharedKey AgreementKey::derive(Input peer, Input context) const
     size_t len = raw.data.size();
     check(EVP_PKEY_derive_init(work.get()) == 1 &&
               EVP_PKEY_derive_set_peer(work.get(), pub.get()) == 1 &&
-              EVP_PKEY_derive(work.get(), raw.data.data(), &len) == 1 && len == 64,
+              EVP_PKEY_derive(work.get(), raw.data.data(), &len) == 1 &&
+              len == 64,
           "ECDH");
 #else
     const auto point = secret::validated_peer(other);
@@ -627,14 +657,14 @@ SharedKey AgreementKey::derive(Input peer, Input context) const
     size_t size = out.buffer_.size();
     check(hk && EVP_PKEY_derive_init(hk.get()) == 1 &&
               EVP_PKEY_CTX_set_hkdf_md(hk.get(), EVP_sha512()) == 1 &&
-              EVP_PKEY_CTX_set1_hkdf_salt(hk.get(),
-                                          reinterpret_cast<const Byte *>(label.data()),
-                                          static_cast<int>(label.size())) == 1 &&
+              EVP_PKEY_CTX_set1_hkdf_salt(
+                  hk.get(), reinterpret_cast<const Byte *>(label.data()),
+                  static_cast<int>(label.size())) == 1 &&
               EVP_PKEY_CTX_set1_hkdf_key(hk.get(), raw.data.data(), 64) == 1 &&
-              EVP_PKEY_CTX_add1_hkdf_info(hk.get(),
-                                          info.data(),
+              EVP_PKEY_CTX_add1_hkdf_info(hk.get(), info.data(),
                                           static_cast<int>(info.size())) == 1 &&
-              EVP_PKEY_derive(hk.get(), out.buffer_.data(), &size) == 1 && size == 32,
+              EVP_PKEY_derive(hk.get(), out.buffer_.data(), &size) == 1 &&
+              size == 32,
           "HKDF");
     return out;
 }

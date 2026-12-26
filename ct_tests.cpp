@@ -1,15 +1,15 @@
-/*
- * qsecp512k1
- * Copyright (c) 2026 MORFMOD INC
- * SPDX-License-Identifier: MIT
- */
-
-/*
- * ct_tests.cpp
+/*****************************************************************************
  *
- * Instrumented test binary only. Mark private RNG results as secret
- * at the link boundary. Never link the test wrappers into the library.
- */
+ *  ct_tests.cpp
+ *
+ *  Instrumented test binary only. Mark private RNG results as secret at the
+ *  link boundary. Never link the test wrappers into the library.
+ *
+ *  Copyright (c) 2026 MORFMOD INC
+ *  SPDX-License-Identifier: MIT
+ *
+ ****************************************************************************/
+
 #include "curve512.hpp"
 #include "libqsecp512k1.h"
 #include "scalar.hpp"
@@ -51,7 +51,8 @@ int main()
     Byte marker = 0;
     Byte bits = 0;
     VALGRIND_MAKE_MEM_UNDEFINED(&marker, 1);
-    check(VALGRIND_GET_VBITS(&marker, &bits, 1) == 1 && bits == 255, "missing labels");
+    check(VALGRIND_GET_VBITS(&marker, &bits, 1) == 1 && bits == 255,
+          "missing labels");
     VALGRIND_MAKE_MEM_DEFINED(&marker, 1);
 
     for (unsigned i = 0; i != 3; ++i)
@@ -97,7 +98,8 @@ int main()
         }
         auto match = x.equals(y);
         fixed_base::publish(match);
-        check(match && calls - before >= 16, "agreement or missing RNG wrapper");
+        check(match && calls - before >= 16,
+              "agreement or missing RNG wrapper");
     }
     std::cout << "PASS  Private inputs marked, derived bytes still marked\n";
 
@@ -106,8 +108,10 @@ int main()
     qsecp512k1_ecdsa_key *e = nullptr;
     qsecp512k1_schnorr_key *s = nullptr;
     qsecp512k1_agreement_key *a = nullptr;
-    check(qsecp512k1_ecdsa_create(&e) == 0 && qsecp512k1_schnorr_create(&s) == 0 &&
-          qsecp512k1_agreement_create(&a) == 0, "create test handles");
+    check(qsecp512k1_ecdsa_create(&e) == 0 &&
+              qsecp512k1_schnorr_create(&s) == 0 &&
+              qsecp512k1_agreement_create(&a) == 0,
+          "create test handles");
     auto peer = AgreementKey().public_key();
     const Byte context[] = {1};
     Byte out[QSECP512K1_ECDSA_DER_MAX]{};
@@ -115,26 +119,33 @@ int main()
     {
         qsecp512k1_ecdsa_key *missing = nullptr;
         fail_at = calls + offset;
-        check(qsecp512k1_ecdsa_create(&missing) == QSECP512K1_OPERATION_FAILED && !missing,
+        check(qsecp512k1_ecdsa_create(&missing) ==
+                      QSECP512K1_OPERATION_FAILED &&
+                  !missing,
               "key generation failure");
     }
     for (unsigned offset = 1; offset <= 3; ++offset)
     {
         size_t written = 1;
         fail_at = calls + offset;
-        check(qsecp512k1_ecdsa_sign(e, nullptr, 0, out, sizeof(out), &written) ==
-              QSECP512K1_OPERATION_FAILED && written == 0, "ECDSA RNG failure");
+        check(qsecp512k1_ecdsa_sign(e, nullptr, 0, out, sizeof(out),
+                                    &written) == QSECP512K1_OPERATION_FAILED &&
+                  written == 0,
+              "ECDSA RNG failure");
     }
     for (unsigned offset = 1; offset <= 2; ++offset)
     {
         fail_at = calls + offset;
         check(qsecp512k1_schnorr_sign(s, nullptr, 0, out, sizeof(out)) ==
-              QSECP512K1_OPERATION_FAILED, "Schnorr RNG failure");
+                  QSECP512K1_OPERATION_FAILED,
+              "Schnorr RNG failure");
     }
     std::fill_n(out, 32, 255);
     fail_at = calls + 1;
-    check(qsecp512k1_agreement_derive(a, peer.data(), peer.size(), context, 1, out, sizeof(out)) ==
-          QSECP512K1_OPERATION_FAILED, "agreement RNG failure");
+    check(qsecp512k1_agreement_derive(a, peer.data(), peer.size(), context, 1,
+                                      out, sizeof(out)) ==
+              QSECP512K1_OPERATION_FAILED,
+          "agreement RNG failure");
     for (unsigned i = 0; i != 32; ++i)
     {
         check(out[i] == 0, "agreement output clearing");

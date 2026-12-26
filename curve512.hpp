@@ -1,14 +1,13 @@
-/*
- * qsecp512k1
- * Copyright (c) 2026 MORFMOD INC
- * SPDX-License-Identifier: MIT
- */
-
-/*
- * curve512.hpp
+/*****************************************************************************
  *
- * C++ interface for signing, verification and key agreement.
- */
+ *  curve512.hpp
+ *
+ *  C++ interface for signing, verification and key agreement.
+ *
+ *  Copyright (c) 2026 MORFMOD INC
+ *  SPDX-License-Identifier: MIT
+ *
+ ****************************************************************************/
 
 #ifndef LIBQSECP512K1_CURVE512_HPP
 #define LIBQSECP512K1_CURVE512_HPP
@@ -18,8 +17,6 @@
 #include <memory>
 #include <span>
 #include <vector>
-
-
 
 namespace curve512
 {
@@ -33,6 +30,7 @@ typedef std::array<Byte, 128> Signature;
 namespace detail
 {
 struct Material;
+
 struct Destroy
 {
     void operator()(Material *) const noexcept;
@@ -42,6 +40,7 @@ typedef std::unique_ptr<Material, Destroy> Handle;
 } // namespace detail
 
 struct Material;
+
 class SchnorrKey final
 {
     detail::Handle key_;

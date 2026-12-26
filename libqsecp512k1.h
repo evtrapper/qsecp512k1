@@ -1,14 +1,13 @@
-/*
- * qsecp512k1
- * Copyright (c) 2026 MORFMOD INC
- * SPDX-License-Identifier: MIT
- */
-
-/*
- * libqsecp512k1.h
+/*****************************************************************************
  *
- * Public C interface. Compare each status with QSECP512K1_OK.
- */
+ *  libqsecp512k1.h
+ *
+ *  Public C interface. Compare each status with QSECP512K1_OK.
+ *
+ *  Copyright (c) 2026 MORFMOD INC
+ *  SPDX-License-Identifier: MIT
+ *
+ ****************************************************************************/
 
 #ifndef LIBQSECP512K1_H_INCLUDED
 #define LIBQSECP512K1_H_INCLUDED
@@ -31,7 +30,7 @@ extern "C"
 {
 #endif
 
-#define QSECP512K1_VERSION "8.1.0+epyc.2"
+#define QSECP512K1_VERSION "8.1.0+epyc.3"
 #define QSECP512K1_ABI_VERSION 1u
 #define QSECP512K1_COMPRESSED_BYTES 65u
 #define QSECP512K1_XONLY_BYTES 64u
@@ -72,14 +71,12 @@ QSECP512K1_API void qsecp512k1_agreement_free(qsecp512k1_agreement_key *key);
 
 /* ECDSA and agreement export 65 compressed bytes. Schnorr exports 64 X bytes. */
 QSECP512K1_API int qsecp512k1_ecdsa_public(const qsecp512k1_ecdsa_key *key,
-                                           unsigned char *out,
-                                           size_t capacity);
+                                           unsigned char *out, size_t capacity);
 QSECP512K1_API int qsecp512k1_schnorr_public(const qsecp512k1_schnorr_key *key,
                                              unsigned char *out,
                                              size_t capacity);
-QSECP512K1_API int qsecp512k1_agreement_public(const qsecp512k1_agreement_key *key,
-                                               unsigned char *out,
-                                               size_t capacity);
+QSECP512K1_API int qsecp512k1_agreement_public(
+    const qsecp512k1_agreement_key *key, unsigned char *out, size_t capacity);
 
 /*
  * Message bytes may include zeros. A NULL message requires message_len == 0.
@@ -87,10 +84,8 @@ QSECP512K1_API int qsecp512k1_agreement_public(const qsecp512k1_agreement_key *k
  */
 QSECP512K1_API int qsecp512k1_ecdsa_sign(const qsecp512k1_ecdsa_key *key,
                                          const unsigned char *message,
-                                         size_t message_len,
-                                         unsigned char *der,
-                                         size_t capacity,
-                                         size_t *written);
+                                         size_t message_len, unsigned char *der,
+                                         size_t capacity, size_t *written);
 QSECP512K1_API int qsecp512k1_ecdsa_verify(const unsigned char *public_key,
                                            size_t public_len,
                                            const unsigned char *message,
@@ -114,13 +109,10 @@ QSECP512K1_API int qsecp512k1_schnorr_verify(const unsigned char *public_key,
 /* ECDH with HKDF-SHA512. Context length is 1..512. Writes 32 secret bytes.
    On failure the first 32 bytes are cleared if capacity permits.
    Do not overlap output and inputs. Authenticate peers separately. */
-QSECP512K1_API int qsecp512k1_agreement_derive(const qsecp512k1_agreement_key *key,
-                                               const unsigned char *peer,
-                                               size_t peer_len,
-                                               const unsigned char *context,
-                                               size_t context_len,
-                                               unsigned char *out,
-                                               size_t capacity);
+QSECP512K1_API int qsecp512k1_agreement_derive(
+    const qsecp512k1_agreement_key *key, const unsigned char *peer,
+    size_t peer_len, const unsigned char *context, size_t context_len,
+    unsigned char *out, size_t capacity);
 QSECP512K1_API void qsecp512k1_clear(void *buffer, size_t length);
 
 #ifdef __cplusplus

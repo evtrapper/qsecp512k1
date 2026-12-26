@@ -1,14 +1,14 @@
-/*
- * qsecp512k1
- * Copyright (c) 2026 MORFMOD INC
- * SPDX-License-Identifier: MIT
- */
-
-/*
- * fast_sign.hpp
+/*****************************************************************************
  *
- * Randomized ECDSA with a fixed-width private path.
- */
+ *  fast_sign.hpp
+ *
+ *  Randomized ECDSA with a fixed-width private path.
+ *
+ *  Copyright (c) 2026 MORFMOD INC
+ *  SPDX-License-Identifier: MIT
+ *
+ ****************************************************************************/
+
 #ifndef LIBQSECP512K1_FAST_SIGN_HPP
 #define LIBQSECP512K1_FAST_SIGN_HPP
 
@@ -21,7 +21,9 @@ inline void sha512(Input data, Block &out)
 {
     unsigned length = 0;
     check(EVP_Digest(data.data(), data.size(), out.data(), &length,
-                     EVP_sha512(), nullptr) == 1 && length == out.size(), "SHA-512");
+                     EVP_sha512(), nullptr) == 1 &&
+              length == out.size(),
+          "SHA-512");
 }
 
 // Two independent random inputs. Domain, candidate number, randomness,
@@ -29,8 +31,8 @@ inline void sha512(Input data, Block &out)
 inline Scalar nonce(const Scalar &d, const Block &digest)
 {
     constexpr std::string_view label = "qsecp512k1/ECDSA-SHA512/nonce/v1";
-    Scratch<std::array<Byte, label.size()+1+3*64>> input;
-    Scratch<std::array<Block,2>> candidates;
+    Scratch<std::array<Byte, label.size() + 1 + 3 * 64>> input;
+    Scratch<std::array<Block, 2>> candidates;
     Scratch<Block> key;
     key.value = bytes(d);
     auto &b = input.value;
@@ -40,7 +42,8 @@ inline Scalar nonce(const Scalar &d, const Block &digest)
     for (Byte i = 0; i != 2; ++i)
     {
         *start = i;
-        check(RAND_priv_bytes(b.data()+label.size()+1, 64) == 1, "signing randomness");
+        check(RAND_priv_bytes(b.data() + label.size() + 1, 64) == 1,
+              "signing randomness");
         sha512(b, candidates.value[i]);
     }
     return sample(candidates.value[0], candidates.value[1]);
@@ -54,7 +57,8 @@ inline support::Bytes encode_der(const Block &r, const Block &s)
     Integer x(BN_bin2bn(r.data(), 64, nullptr), BN_free);
     Integer y(BN_bin2bn(s.data(), 64, nullptr), BN_free);
     support::Parsed sig(ECDSA_SIG_new(), ECDSA_SIG_free);
-    check(x && y && sig && ECDSA_SIG_set0(sig.get(), x.get(), y.get()) == 1, "DER components");
+    check(x && y && sig && ECDSA_SIG_set0(sig.get(), x.get(), y.get()) == 1,
+          "DER components");
     x.release();
     y.release();
     int count = i2d_ECDSA_SIG(sig.get(), nullptr);
@@ -73,17 +77,19 @@ inline support::Bytes sign(const Scalar &d, const PublicKey &pub, Input message)
         PublicKey point;
         Block x;
     };
+
     Scratch<Work> scratch;
     auto &w = scratch.value;
     Block digest{};
     sha512(message, digest);
     w.k = nonce(d, digest);
     w.point = generator(w.k);
-    std::copy_n(w.point.begin()+1, 64, w.x.begin());
+    std::copy_n(w.point.begin() + 1, 64, w.x.begin());
     w.r = reduce(load(w.x));
     w.inv = invert(w.k);
     w.s = product(w.inv, sum(reduce(load(digest)), product(w.r, d)));
-    fixed_base::require_status(nonzero(w.r) & nonzero(w.s), "ECDSA zero component");
+    fixed_base::require_status(nonzero(w.r) & nonzero(w.s),
+                               "ECDSA zero component");
     Block r = bytes(w.r), s = bytes(w.s);
     fixed_base::publish(r);
     fixed_base::publish(s);

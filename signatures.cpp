@@ -1,14 +1,13 @@
-/*
- * qsecp512k1
- * Copyright (c) 2026 MORFMOD INC
- * SPDX-License-Identifier: MIT
- */
-
-/*
- * signatures.cpp
+/*****************************************************************************
  *
- * Command-line tests for signature files and public keys.
- */
+ *  signatures.cpp
+ *
+ *  Command-line tests for signature files and public keys.
+ *
+ *  Copyright (c) 2026 MORFMOD INC
+ *  SPDX-License-Identifier: MIT
+ *
+ ****************************************************************************/
 
 // Public interoperability tests for qsecp512k1.
 // The only signing keys are temporary OpenSSL-generated test keys.
@@ -68,13 +67,15 @@ void write_bytes(const fs::path &path, View data)
 void export_public(const fs::path &folder, EVP_PKEY *pub, View msg, View sig)
 {
     check(fs::create_directory(folder), "choose a new output directory");
-    auto mem = std::unique_ptr<BIO, decltype(&BIO_free)>(BIO_new(BIO_s_mem()), BIO_free);
+    auto mem = std::unique_ptr<BIO, decltype(&BIO_free)>(BIO_new(BIO_s_mem()),
+                                                         BIO_free);
     check(mem && PEM_write_bio_PUBKEY(mem.get(), pub) == 1, "public PEM");
     char *bytes = nullptr;
     long size = BIO_get_mem_data(mem.get(), &bytes);
     check(size > 0, "read PEM");
     write_bytes(folder / "public.pem",
-                View(reinterpret_cast<unsigned char *>(bytes), static_cast<size_t>(size)));
+                View(reinterpret_cast<unsigned char *>(bytes),
+                     static_cast<size_t>(size)));
     write_bytes(folder / "public.bin", public_bytes(pub));
     write_bytes(folder / "message.txt", msg);
     write_bytes(folder / "signature.der", sig);
@@ -85,10 +86,10 @@ Bytes from_pem(const fs::path &path)
     auto data = read_bytes(path, 8192);
     check(!data.empty(), "empty PEM");
     auto bio = std::unique_ptr<BIO, decltype(&BIO_free)>(
-        BIO_new_mem_buf(data.data(), static_cast<int>(data.size())),
-        BIO_free);
+        BIO_new_mem_buf(data.data(), static_cast<int>(data.size())), BIO_free);
     check(bool(bio), "PEM input");
-    Key loaded(PEM_read_bio_PUBKEY(bio.get(), nullptr, nullptr, nullptr), EVP_PKEY_free);
+    Key loaded(PEM_read_bio_PUBKEY(bio.get(), nullptr, nullptr, nullptr),
+               EVP_PKEY_free);
     auto domain = import_domain();
     check(loaded && EVP_PKEY_is_a(loaded.get(), "EC") == 1 &&
               EVP_PKEY_parameters_eq(domain.get(), loaded.get()) == 1,
@@ -98,10 +99,8 @@ Bytes from_pem(const fs::path &path)
     return public_bytes(loaded.get());
 }
 
-void file_check(const fs::path &pub,
-                const fs::path &message,
-                const fs::path &signature,
-                bool pem = false)
+void file_check(const fs::path &pub, const fs::path &message,
+                const fs::path &signature, bool pem = false)
 {
     auto compressed_key = pem ? from_pem(pub) : read_bytes(pub, 65);
     auto key = import_domain(&compressed_key);
@@ -111,10 +110,8 @@ void file_check(const fs::path &pub,
     std::cout << "PASS  File signature verified on the fixed domain\n";
 }
 
-void schnorr_check(const fs::path &pk,
-                   const fs::path &message,
-                   const fs::path &signature,
-                   unsigned version)
+void schnorr_check(const fs::path &pk, const fs::path &message,
+                   const fs::path &signature, unsigned version)
 {
     auto p = read_bytes(pk, 64), m = read_bytes(message, 16 * 1024 * 1024),
          sig = read_bytes(signature, 128);
@@ -134,7 +131,8 @@ void schnorr_check(const fs::path &pk,
 
 void schnorr_sample(const fs::path &folder)
 {
-    constexpr std::string_view text = "qsecp512k1 | Schnorr512 | public example\n";
+    constexpr std::string_view text =
+        "qsecp512k1 | Schnorr512 | public example\n";
     Bytes msg(text.begin(), text.end());
     curve512::SchnorrKey key;
     auto sig = key.sign(msg);
@@ -142,7 +140,8 @@ void schnorr_sample(const fs::path &folder)
     write_bytes(folder / "xonly.bin", key.public_key());
     write_bytes(folder / "message.txt", msg);
     write_bytes(folder / "signature.bin", sig);
-    schnorr_check(folder / "xonly.bin", folder / "message.txt", folder / "signature.bin", 5);
+    schnorr_check(folder / "xonly.bin", folder / "message.txt",
+                  folder / "signature.bin", 5);
 }
 
 void demo(const fs::path &output)
@@ -154,14 +153,17 @@ void demo(const fs::path &output)
     check(pk != alt && public_bytes(pub.get()) == pk &&
               EVP_PKEY_eq(pub.get(), signer.get()) == 1,
           "compressed key round trip");
-    std::cout << "PASS  Two temporary keys, pairwise checks and 65-byte public key import\n";
-    std::string_view text = "qsecp512k1 | ECDSA with SHA-512 | public test message\n";
+    std::cout
+        << "PASS  Two temporary keys, pairwise checks and 65-byte public key import\n";
+    std::string_view text =
+        "qsecp512k1 | ECDSA with SHA-512 | public test message\n";
     Bytes msg(text.begin(), text.end());
     auto sig = sign_sample(signer.get(), msg);
     check(verify_message(pub.get(), msg, sig), "demo signature");
     auto mutated = msg;
     mutated[0] ^= 1;
-    check(!verify_message(pub.get(), mutated, sig) && !verify_message(wrong.get(), msg, sig),
+    check(!verify_message(pub.get(), mutated, sig) &&
+              !verify_message(wrong.get(), msg, sig),
           "message or key test");
     auto changed = sig;
     changed.back() ^= 1;
@@ -191,7 +193,8 @@ void demo(const fs::path &output)
     {
         export_public(output, pub.get(), msg, sig);
         check(from_pem(output / "public.pem") == pk, "PEM round trip");
-        file_check(output / "public.bin", output / "message.txt", output / "signature.der");
+        file_check(output / "public.bin", output / "message.txt",
+                   output / "signature.der");
         std::cout << "Wrote public test files to " << output.string() << "\n";
     }
 }

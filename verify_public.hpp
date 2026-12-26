@@ -1,14 +1,13 @@
-/*
- * qsecp512k1
- * Copyright (c) 2026 MORFMOD INC
- * SPDX-License-Identifier: MIT
- */
-
-/*
- * verify_public.hpp
+/*****************************************************************************
  *
- * Select the implementation for public verification.
- */
+ *  verify_public.hpp
+ *
+ *  Select the implementation for public verification.
+ *
+ *  Copyright (c) 2026 MORFMOD INC
+ *  SPDX-License-Identifier: MIT
+ *
+ ****************************************************************************/
 
 #ifndef LIBQSECP512K1_VERIFY_PUBLIC_HPP
 #define LIBQSECP512K1_VERIFY_PUBLIC_HPP

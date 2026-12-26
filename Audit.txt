@@ -1,182 +1,45 @@
-Historical record for the 8.1.0 base release
-This record predates the 8.1.0+epyc.2 optimizations. Its test results
-and compiler settings apply to the original builds described below.
-See README.txt for the current source package and test commands.
+qsecp512k1
+Test scope and limitations
+==========================
 
-qsecp512k1 by MORFMOD
-Implementation review and constant-time regression record
-24 December 2026   /   libqsecp512k1 8.1.0   /   C ABI 1
+This experimental library has no independent security audit. Use
+disposable keys. The proofs concern the domain parameters only.
 
-1. Decision and boundaries
+Functional checks
+-----------------
+test-linux.sh builds the library and exercises the C interface, the
+signature formats, the key agreement interface and the offline wallet
+test. The suite compares arithmetic with OpenSSL and checks published
+fixtures. REGENERATE_VECTORS=1 enables a separate implementation of the
+Schnorr512 test vectors using GMP. Both paths use OpenSSL for SHA-512.
 
-Keep this release experimental. The default x86-64 backend now uses
-fixed-width secret arithmetic. The tests below exercise that design.
-They do not constitute independent certification or a machine-checked
-constant-time proof. Do not entrust funds or production secrets to it.
+check-release.sh checks the exported symbols and selected dependencies
+of the default Linux library. The provider build has a different set of
+dependencies. See README.txt for the commands and processor targets.
 
-The baseline is the original v8 domain release.
-The frozen field, coefficients, order, points H and G, h, wire formats,
-protocol tags and published fixtures are unchanged. The version number
-distinguishes a substantial change in private arithmetic. C++ consumers
-must rebuild. The C interface retains all 18 exports and ABI version 1.
+Private operations
+------------------
+The native implementation uses fixed-width arithmetic and scans its
+private multiplication tables. Public verification uses variable-time
+operations. Peer authentication remains the caller's responsibility.
 
-2. What changed
+The native ECDSA nonce procedure is experimental. See Format.txt for
+the exact inputs and selection rule. This procedure has no independent
+review. PROVIDER=1 delegates ECDSA and ECDH to OpenSSL.
 
-Private handles
-  curve512.hpp, curve512.cpp and fast_keygen.hpp now keep a fixed-width
-  scalar and its public encoding. The native API no longer fetches the
-  private integer from EVP for each operation. The handle owns a
-  noncopyable scalar buffer. Destruction clears that buffer. Named
-  scratch buffers are wiped on normal return or exception. This does
-  not guarantee removal of every register, temporary or stack copy.
+Clearing a key buffer cannot guarantee the removal of every temporary
+copy from the stack or registers. Clear exported agreement bytes and
+all copies after use. Ignore all outputs after an error.
 
-Generation
-  Evaluate two 64-byte random candidates. Mask-select the first scalar
-  in [1,n-1]. Fail if both are unusable. Random generation errors are
-  fatal for the operation. Recompute the opposite point using n-d and
-  independent projective randomness. Compare encodings with the sign
-  reversed and ask OpenSSL to validate the public point. This check
-  uses the same arithmetic backend twice. The separate oracle tests
-  compare against a different implementation.
+Instrumentation
+---------------
+test-ct.sh builds a separate executable with test-only random number
+wrappers. It uses Valgrind to track secret inputs along the paths that
+the test executes. The test treats messages, context bytes, lengths,
+peer encodings and algorithm choices as public. Public keys, completed
+signatures and status results are released at defined points.
 
-Order arithmetic
-  scalar.hpp separates residues modulo n from field residues modulo p.
-  For R = 2^512, n > R/2 so a full-width hash needs at most one
-  subtraction. For a,b < n the Montgomery input T = ab is below nR.
-  Each of eight cancellation rounds removes one low limb. The combined
-  multiplier m lies in [0,R), so (T+mn)/R < 2n. One final masked
-  subtraction, including the ninth output limb, suffices. The product
-  buffer has 17 limbs. Carry propagation ends at a public index.
-  The inversion schedule uses the 128 public nibbles of n-2. Zero is
-  excluded before inversion. Oracle tests compare with OpenSSL BIGNUM.
-
-Field and point operations
-  fixed_base.hpp keeps eight-limb field operations and complete
-  projective addition. Key and nonce inputs are fixed byte arrays.
-  A compiler barrier is applied to selection masks. Each generator
-  block scans 16 entries. The default variable-base operation processes
-  128 four-bit windows and scans each public table in full. Both paths
-  rescale the projective identity with fresh nonzero randomness.
-  The no-table Schnorr build doubles and adds for each of 512 bits
-  with masked point selection. The choice of schedule is public.
-
-ECDSA
-  fast_sign.hpp replaces the low-level EC_KEY and nonce interface.
-  It hashes two independently randomized, key- and digest-bound
-  candidates and selects a valid one with masks. See Format.txt for
-  the exact transcript. This is a new randomized nonce construction,
-  without external review. It is not RFC 6979. Response arithmetic and
-  inversion use scalar.hpp. A zero component stops the operation.
-  The public r and s are then DER encoded and the signature is checked
-  against the public key before return. Processing the public encoding
-  can vary with its length.
-
-Schnorr512
-  The existing auxiliary, nonce and challenge tags and modulo reduction
-  rules remain unchanged. Corrections for the key and nonce parities
-  use fixed-width mask selection. All 12 published signing fixtures use
-  the same signing function as generated keys. Legacy v3 and v4 are
-  verification-only. The fixture scalar helper has no public C entry.
-
-Agreement
-  Validate the compressed point on the frozen curve before using the
-  private scalar. Compute the ECDH x-coordinate with complete addition.
-  HKDF-SHA-512 retains the existing label, ordered public keys and
-  caller context. The raw x-coordinate is kept separate from the
-  exported 32-byte result. SharedKey clears its owned buffer, and
-  equality uses CRYPTO_memcmp. Callers own their exported copies.
-
-3. Public processing and integration
-
-  qsecp512k1.hpp and evp_support.hpp construct and validate the fixed
-  group, compressed points, provider imports and canonical signatures.
-  verify_public.hpp selects verify_native.hpp or verify_openssl.hpp.
-  Public verification uses variable-time operations, including public
-  table indexing, caching, BIGNUM operations and affine parity checks.
-  No private multiplication uses the public verifier's lookup strategy.
-  Per-thread verification lists contain at most 24 public keys per list.
-
-  libqsecp512k1.h and libqsecp512k1.cpp define pointer, buffer, error
-  and ownership rules. The C boundary converts exceptions to status
-  codes. Failed ECDSA signing sets the written length to zero. Failed
-  agreement clears 32 bytes when the output buffer is valid and large
-  enough. An application must ignore every output after failure.
-
-  interop.cpp now selects the older library's prefix by its exports.
-  The previous test assumed the pre-rename prefix for all older builds.
-  Both directions are exercised against the actual qsecp512k1 8.0.0
-  library. The two modules own and free their own handles.
-
-  The compatibility profile PROVIDER=1 delegates ECDSA and ECDH to
-  OpenSSL and disables tables. It is tested for functionality and memory
-  correctness separately. Provider internals are outside this review.
-
-4. Secret-data test contract
-
-  Secret inputs include RNG output, generated private scalars, nonces,
-  projective randomness, explicit auxiliary input and raw agreement
-  data. Public inputs include domain data, peer encodings, algorithm
-  choice, message and context bytes and lengths. Public outputs include
-  generated public keys and completed signatures. Status checks release
-  a success or failure bit. These assumptions exclude confidential
-  messages and contexts from the timing claim.
-
-  test-ct.sh compiles a separate instrumented executable using the same
-  GCC optimization and target options as the library. ct_tests.cpp wraps
-  direct calls to RAND_priv_bytes at link time. It marks their results
-  and explicit secret inputs undefined using Valgrind Memcheck client
-  requests. An initial check verifies that the markers work. The harness
-  checks that all 32 derived bytes remain marked before comparison.
-
-  The instrumentation explicitly releases public outputs and status
-  results via publish and require_status. The equality result is released
-  in the test. This includes the results of range, sampling, pair and
-  point checks, and zero-component failures. These checks may terminate
-  the operation. There is no claim that successful and failed calls
-  take the same time. The tests cover executed paths up to the stated
-  releases. They cannot establish independent behavior on all inputs.
-
-  A clean run means no Memcheck diagnostics in that run. Compiler
-  transformations, CPU dispatch, provider internals and unexecuted
-  paths can differ. Memcheck measures neither elapsed time nor cache
-  state. It does not model physical leakage, speculation, power,
-  faults, scheduler effects, or instruction latency on all processors.
-
-  The uninstrumented default build was checked separately. The public
-  export set and selected imported functions are checked by
-  check-release.sh. A spot review of GCC x86-64-v3 object code covered
-  Montgomery multiplication, inversion, selection, generator and peer
-  multiplication. Scalar table subscripts for inversion are public.
-  The inspected Montgomery carry loops use public counters. Assembly
-  inspection of selected functions does not certify the complete binary.
-
-5. Original 8.1.0 test procedure
-
-  Use GCC 14.2 or a compatible GCC, OpenSSL 3 with explicit curves,
-  Bash, coreutils, GNU binutils, GMP development files and Valgrind.
-  These commands used the original 8.1.0 source tree and x86-64-v3.
-  For the current edition, choose a target following README.txt.
-
-    sha256sum --quiet -c SHA256SUMS.txt
-    REGENERATE_VECTORS=1 SAVE_BINARIES="$PWD/build-linux" bash test-linux.sh
-    bash check-release.sh build-linux
-    GENERIC=1 PROVIDER=1 bash test-linux.sh
-    bash run-matrix.sh
-    bash test-ct.sh
-    GENERIC=1 bash test-ct.sh
-    bash lean/replay.sh
-    gp -qf certificates/verify.gp
-
-  Set PREVIOUS_LIBRARY to an absolute path for a trusted 8.0.0 shared
-  object before running the Linux tests to repeat cross-release checks.
-  The ABI loader runs in the calling process. See README.txt for the
-  separate Windows procedure. Recheck the actual compiler and target
-  used for any deployment. Results.txt summarizes the completed runs.
-
-  The Lean theorem concerns the public mathematical domain. It neither
-  models this C++ implementation nor verifies its timing. No SEC profile,
-  third-party audit or production assurance is conferred by this record.
-
-Reference manuals for the test and RNG interfaces
-  https://valgrind.org/docs/manual/mc-manual.html
-  https://docs.openssl.org/3.5/man3/RAND_bytes/
+The test cannot establish constant-time execution. It does not measure
+elapsed time, caches, physical leakage or the behavior of untested
+builds. It excludes provider internals. Do not link ct_tests.cpp into
+an application.

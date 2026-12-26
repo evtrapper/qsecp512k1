@@ -1,14 +1,13 @@
-/*
- * qsecp512k1
- * Copyright (c) 2026 MORFMOD INC
- * SPDX-License-Identifier: MIT
- */
-
-/*
- * vectors.cpp
+/*****************************************************************************
  *
- * Regenerate the published Schnorr512 test vectors.
- */
+ *  vectors.cpp
+ *
+ *  Regenerate the published Schnorr512 test vectors.
+ *
+ *  Copyright (c) 2026 MORFMOD INC
+ *  SPDX-License-Identifier: MIT
+ *
+ ****************************************************************************/
 
 // Independent public test-vector generator for Schnorr512 v1.
 // Uses GMP affine arithmetic and one-shot SHA-512. Public fixtures only.
@@ -139,7 +138,8 @@ B hex(const B &b)
 B sha(const B &b)
 {
     unsigned char out[64];
-    if (!SHA512(reinterpret_cast<const unsigned char *>(b.data()), b.size(), out))
+    if (!SHA512(reinterpret_cast<const unsigned char *>(b.data()), b.size(),
+                out))
     {
         throw std::runtime_error("SHA512");
     }
@@ -180,9 +180,10 @@ void emit(Z d, B aux, B msg)
     B r = bytes(R.x);
     Z e = Z(hex(tagged("challenge", r + pk + msg)), 16) % n;
     B sig = r + bytes((k + e * d) % n);
-    std::cout << "{\"" << hex(original) << "\",\"" << hex(aux) << "\",\"" << hex(msg) << "\",\""
-              << hex(pk) << "\",\"" << hex(sig) << "\"}, // P parity " << P.y % 2
-              << ", R parity " << R.y % 2 << "\n";
+    std::cout << "{\"" << hex(original) << "\",\"" << hex(aux) << "\",\""
+              << hex(msg) << "\",\"" << hex(pk) << "\",\"" << hex(sig)
+              << "\"}, // P parity " << P.y % 2 << ", R parity " << R.y % 2
+              << "\n";
 }
 
 int main()

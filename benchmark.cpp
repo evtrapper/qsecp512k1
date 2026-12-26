@@ -1,14 +1,13 @@
-/*
- * qsecp512k1
- * Copyright (c) 2026 MORFMOD INC
- * SPDX-License-Identifier: MIT
- */
-
-/*
- * benchmark.cpp
+/*****************************************************************************
  *
- * Measure key generation, signatures and agreement.
- */
+ *  benchmark.cpp
+ *
+ *  Measure key generation, signatures and agreement.
+ *
+ *  Copyright (c) 2026 MORFMOD INC
+ *  SPDX-License-Identifier: MIT
+ *
+ ****************************************************************************/
 
 #include "curve512.hpp"
 
@@ -55,8 +54,11 @@ void bench(const char *name, F call, Validate validate = {})
     {
         Clock::time_point start = Clock::now();
         call(j);
-        double us = std::chrono::duration<double, std::micro>(Clock::now() - start).count();
-        validate(j); // API check of every signing result outside the timed interval.
+        double us =
+            std::chrono::duration<double, std::micro>(Clock::now() - start)
+                .count();
+        validate(
+            j); // API check of every signing result outside the timed interval.
         times.push_back(us);
         total += us;
         if (raw.is_open())
@@ -66,7 +68,8 @@ void bench(const char *name, F call, Validate validate = {})
     }
     std::sort(times.begin(), times.end());
     std::cout << name << ',' << runs << ',' << times[runs / 2] << ','
-              << times[(95 * runs + 99) / 100 - 1] << ',' << runs * 1e6 / total << '\n';
+              << times[(95 * runs + 99) / 100 - 1] << ',' << runs * 1e6 / total
+              << '\n';
 }
 
 void check(bool valid)
@@ -102,9 +105,11 @@ struct Row
         return m;
     }
 
-    Row(int i, EcdsaKey &fixed, SchnorrKey &signer, AgreementKey &other, AgreementKey &local)
-        : msg(input(i)), same(fixed.sign(msg)), rot(e.sign(msg)), sameSig(signer.sign(msg)),
-          rotSig(s.sign(msg)), agree(other.derive(local.public_key(), msg)),
+    Row(int i, EcdsaKey &fixed, SchnorrKey &signer, AgreementKey &other,
+        AgreementKey &local)
+        : msg(input(i)), same(fixed.sign(msg)), rot(e.sign(msg)),
+          sameSig(signer.sign(msg)), rotSig(s.sign(msg)),
+          agree(other.derive(local.public_key(), msg)),
           rotate(peer.derive(local.public_key(), msg))
     {
     }

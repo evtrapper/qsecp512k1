@@ -1,14 +1,13 @@
-/*
- * qsecp512k1
- * Copyright (c) 2026 MORFMOD INC
- * SPDX-License-Identifier: MIT
- */
-
-/*
- * integration.cpp
+/*****************************************************************************
  *
- * Offline wallet and node transaction tests.
- */
+ *  integration.cpp
+ *
+ *  Offline wallet and node transaction tests.
+ *
+ *  Copyright (c) 2026 MORFMOD INC
+ *  SPDX-License-Identifier: MIT
+ *
+ ****************************************************************************/
 
 // Offline wallet/node integration fixture. Wire format and test units are
 // local to this executable. The application uses only the library's C ABI.
@@ -113,7 +112,8 @@ Hash sha(View data)
 {
     Hash h{};
     unsigned n = 0;
-    require(EVP_Digest(data.data(), data.size(), h.data(), &n, EVP_sha256(), nullptr) == 1 &&
+    require(EVP_Digest(data.data(), data.size(), h.data(), &n, EVP_sha256(),
+                       nullptr) == 1 &&
                 n == h.size(),
             "hash failed");
     return h;
@@ -303,9 +303,14 @@ struct Handle
 
 struct Wallet
 {
-    Handle<qsecp512k1_ecdsa_create, qsecp512k1_ecdsa_free, qsecp512k1_ecdsa_key> e;
-    Handle<qsecp512k1_schnorr_create, qsecp512k1_schnorr_free, qsecp512k1_schnorr_key> s;
-    Handle<qsecp512k1_agreement_create, qsecp512k1_agreement_free, qsecp512k1_agreement_key> a;
+    Handle<qsecp512k1_ecdsa_create, qsecp512k1_ecdsa_free, qsecp512k1_ecdsa_key>
+        e;
+    Handle<qsecp512k1_schnorr_create, qsecp512k1_schnorr_free,
+           qsecp512k1_schnorr_key>
+        s;
+    Handle<qsecp512k1_agreement_create, qsecp512k1_agreement_free,
+           qsecp512k1_agreement_key>
+        a;
     Bytes ep = Bytes(65), sp = Bytes(64), ap = Bytes(65);
 
     Wallet()
@@ -331,23 +336,16 @@ struct Wallet
             {
                 Bytes sig(QSECP512K1_ECDSA_DER_MAX);
                 std::size_t n = 0;
-                api(qsecp512k1_ecdsa_sign(e.get(),
-                                          m.data(),
-                                          m.size(),
-                                          sig.data(),
-                                          sig.size(),
-                                          &n));
+                api(qsecp512k1_ecdsa_sign(e.get(), m.data(), m.size(),
+                                          sig.data(), sig.size(), &n));
                 sig.resize(n);
                 tx.witnesses.push_back({ep, std::move(sig)});
             }
             else
             {
                 Bytes sig(QSECP512K1_SCHNORR_BYTES);
-                api(qsecp512k1_schnorr_sign(s.get(),
-                                            m.data(),
-                                            m.size(),
-                                            sig.data(),
-                                            sig.size()));
+                api(qsecp512k1_schnorr_sign(s.get(), m.data(), m.size(),
+                                            sig.data(), sig.size()));
                 tx.witnesses.push_back({sp, std::move(sig)});
             }
         }
@@ -385,17 +383,15 @@ Result accept(State &state, View data)
             const auto &w = tx.witnesses[i];
             bool e = lock.scheme == der;
             insist(w.pub.size() == (e ? 65u : 64u));
-            insist(e ? (w.sig.size() >= 8 && w.sig.size() <= QSECP512K1_ECDSA_DER_MAX)
+            insist(e ? (w.sig.size() >= 8 &&
+                        w.sig.size() <= QSECP512K1_ECDSA_DER_MAX)
                      : w.sig.size() == QSECP512K1_SCHNORR_BYTES);
             insist(owner(lock.scheme, w.pub) == lock.owner, Result::owner);
             Bytes m = message(tx, state, i);
-            auto verify = e ? qsecp512k1_ecdsa_verify : qsecp512k1_schnorr_verify;
-            int rc = verify(w.pub.data(),
-                            w.pub.size(),
-                            m.data(),
-                            m.size(),
-                            w.sig.data(),
-                            w.sig.size());
+            auto verify =
+                e ? qsecp512k1_ecdsa_verify : qsecp512k1_schnorr_verify;
+            int rc = verify(w.pub.data(), w.pub.size(), m.data(), m.size(),
+                            w.sig.data(), w.sig.size());
             require(rc == QSECP512K1_OK || rc == QSECP512K1_REJECTED,
                     "unexpected provider error");
             insist(rc == QSECP512K1_OK, Result::signature);
@@ -410,7 +406,8 @@ Result accept(State &state, View data)
         for (std::size_t i = 0; i < tx.outputs.size(); ++i)
         {
             Ref ref{id, static_cast<Byte>(i)};
-            insist(!state.contains(ref) && next.emplace(ref, tx.outputs[i]).second,
+            insist(!state.contains(ref) &&
+                       next.emplace(ref, tx.outputs[i]).second,
                    Result::collision);
         }
         state.swap(next);
@@ -456,15 +453,12 @@ struct Secret
 
 void check_context(const Wallet &from, const Wallet &to, Hash id)
 {
-    auto derive = [](const Wallet &local, const Wallet &peer, const Hash &context, Secret &out)
+    auto derive = [](const Wallet &local, const Wallet &peer,
+                     const Hash &context, Secret &out)
     {
-        api(qsecp512k1_agreement_derive(local.a.get(),
-                                        peer.ap.data(),
-                                        peer.ap.size(),
-                                        context.data(),
-                                        context.size(),
-                                        out.data.data(),
-                                        out.data.size()));
+        api(qsecp512k1_agreement_derive(
+            local.a.get(), peer.ap.data(), peer.ap.size(), context.data(),
+            context.size(), out.data.data(), out.data.size()));
     };
     Secret first, second, other;
     derive(from, to, id, first);
@@ -595,17 +589,19 @@ int main()
 try
 {
     require(qsecp512k1_abi_version() == QSECP512K1_ABI_VERSION, "ABI mismatch");
-    require(std::string_view(qsecp512k1_version()) == QSECP512K1_VERSION, "release mismatch");
+    require(std::string_view(qsecp512k1_version()) == QSECP512K1_VERSION,
+            "release mismatch");
     Wallet west, east;
     const auto seed = sha(Bytes{'L', '5', '1', '2', '-', 's', 'e', 'e', 'd'});
     State state{{Ref{seed, 0}, {60000, west.lock(der)}},
                 {Ref{seed, 1}, {40000, west.lock(schnorr)}}};
-    auto spend =
-        [&](Hash previous, const Wallet &from, const Wallet &to, Amount total, bool test)
+    auto spend = [&](Hash previous, const Wallet &from, const Wallet &to,
+                     Amount total, bool test)
     {
-        Tx tx{{Ref{previous, 0}, Ref{previous, 1}},
-              {{total / 2, to.lock(der)}, {total - total / 2, to.lock(schnorr)}},
-              {}};
+        Tx tx{
+            {Ref{previous, 0}, Ref{previous, 1}},
+            {{total / 2, to.lock(der)}, {total - total / 2, to.lock(schnorr)}},
+            {}};
         from.sign(tx, state);
         Bytes packet = wire(tx);
         require(wire(parse(packet)) == packet, "transaction round trip");
@@ -614,8 +610,10 @@ try
             negatives(state, tx, to);
         }
         const Hash id = txid(tx);
-        require(submit(state, packet) == Result::accepted, "valid spend rejected");
-        State expected{{Ref{id, 0}, tx.outputs[0]}, {Ref{id, 1}, tx.outputs[1]}};
+        require(submit(state, packet) == Result::accepted,
+                "valid spend rejected");
+        State expected{{Ref{id, 0}, tx.outputs[0]},
+                       {Ref{id, 1}, tx.outputs[1]}};
         require(expected == state, "wrong UTXO transition");
         reject(state, packet, Result::missing);
         check_context(from, to, id);

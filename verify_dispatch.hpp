@@ -1,14 +1,21 @@
-/*
- * qsecp512k1
- * Copyright (c) 2026 MORFMOD INC
- * SPDX-License-Identifier: MIT
- */
+/*****************************************************************************
+ *
+ *  verify_dispatch.hpp
+ *
+ *  Select the public verifier for the running processor.
+ *
+ *  Copyright (c) 2026 MORFMOD INC
+ *  SPDX-License-Identifier: MIT
+ *
+ ****************************************************************************/
 
 #ifndef LIBQSECP512K1_VERIFY_DISPATCH_HPP
 #define LIBQSECP512K1_VERIFY_DISPATCH_HPP
 
 #include "verify_native.hpp"
-#if defined(__x86_64__) && defined(__GNUC__) && !defined(CURVE512_DISABLE_GLV) && !defined(CURVE512_NO_TABLES) && !defined(CURVE512_EVP_ONLY)
+#if defined(__x86_64__) && defined(__GNUC__) &&                       \
+    !defined(CURVE512_DISABLE_GLV) && !defined(CURVE512_NO_TABLES) && \
+    !defined(CURVE512_EVP_ONLY)
 #include <cpuid.h>
 #define CURVE512_GLV_X64 1
 #include "verify_native_glv.hpp"
@@ -20,10 +27,11 @@ namespace curve512::public_verify
 inline bool glv_enabled()
 {
 #ifdef CURVE512_GLV_X64
-    static const bool available = [] {
+    static const bool available = []
+    {
         unsigned a, b, c, d;
-        return __get_cpuid_count(7, 0, &a, &b, &c, &d) &&
-               (b & bit_BMI2) != 0 && (b & bit_ADX) != 0;
+        return __get_cpuid_count(7, 0, &a, &b, &c, &d) && (b & bit_BMI2) != 0 &&
+               (b & bit_ADX) != 0;
     }();
     return available;
 #else

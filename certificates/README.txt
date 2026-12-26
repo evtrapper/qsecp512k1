@@ -79,7 +79,7 @@ running the script. For example, in Bash with MATHLIB_DIR set, run
 
 The script compiles all seven local modules from source in a fresh
 temporary directory, replays each with leanchecker and checks the
-axiom list. Replay.txt records a successful run. The final theorem
+axiom list. The final theorem
 uses only propext, Classical.choice and Quot.sound. No geometric
 assumption remains. Proof.txt gives the proof in sections 5 and 6.
 
@@ -91,7 +91,6 @@ all other packaged files. Verify it on Linux with
 
     sha256sum --quiet -c SHA256SUMS.txt
 
-The PDF embeds the four certificate files, domain.json and all seven
-Lean modules. The same files are available directly in this archive. These records concern
-the mathematics of the domain. They provide no publisher signature,
-security audit or standards approval.
+The four certificate files, domain.json and the seven Lean modules
+are distributed as plain text. These records cover the mathematical
+domain only. They confer no security rating or standards approval.

@@ -52,12 +52,11 @@
     }
   },
   "sha256": {
-    "certificates/check.cpp": "094a6353961c80dbb2479c6779d53a1434969eb4147827e14dd50f54c2ef9e16",
+    "certificates/check.cpp": "8013795253f80889116c02c297729eb0355f2b8ca3eb279505043fc88ebf1482",
     "certificates/n.cert": "d4a75da42d7a84679d5ad5a796ac0c1939bacee4b7f7aeb4e5e0fc38ec198f93",
     "certificates/n.pari": "9638a52998ab8767363d3c17e2d42fcb66f369118f87bce648c946dfe3bf80ce",
     "certificates/p.cert": "7957ee5f24b4d0eefc1c9b8c78a96ab9f785e1eb9066be7c2ad8aec353a2a2d9",
     "certificates/p.pari": "ce3bc39a577f969e5bf97565544f2d6a4b635dcde219ae9654a5c5302e47873d",
-    "certificates/qsecp512k1-Formal-Proof.pdf": "2d8266ab42a5df15eb0e270076124b0f23ea8c667a02314845ca5090b21b45f2",
     "certificates/verify.gp": "619e1afbda422181a2566278ac1069700529d3474191c887cde74e226aa3dbba",
     "domain.json": "09784d7038ac3c9525d42fa74e697fc8448f5fe3d7614a8af817ae826a4bb3d4",
     "lean/Cube.lean": "394fb2d8a8d84e6ee8833f3974deaeb860d360889f9a6694099f682d23be514e",
@@ -66,7 +65,6 @@
     "lean/Geometry.lean": "bf3eeead6f64f6533c73ff57a76359537104c917bdbba5a06c268c8bafbe8326",
     "lean/Jacobian.lean": "15ef723a12cb3e9a658e49d552dc8bdb6516270a92a04f15ff2445cae93d392f",
     "lean/Reduction.lean": "d315719916402a665a17c9097463a801af7d1253f79c4e99d0bab451efaba93b",
-    "lean/Replay.txt": "4b792393d5588d044ddee9fdcbd9fa3899605da330222b0f03d1602f58d581cd",
     "lean/Verified.lean": "49065d36dac76c6b5064b0817e60d0c9171699f07a7fa222f17ce5f1a18ebf38",
     "lean/lakefile.toml": "2ef3c354ebe650b1c624a6a89ad4a176270e8b10c3726172fa31422a5600ea5a",
     "lean/lean-toolchain": "582a63f8f9c5128067b688778c1051cf1464c3ca9d57b9325025c051c29b774a",

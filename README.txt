@@ -1,7 +1,7 @@
 qsecp512k1 by MORFMOD INC
 =========================
 
-libqsecp512k1 8.1.0+epyc.2  |  C++23  |  C ABI 1  |  x86-64
+libqsecp512k1 8.1.0+epyc.3  |  C++23  |  C ABI 1  |  x86-64
 
 This source distribution implements an experimental elliptic curve
 over a 512-bit prime field. It supports ECDSA with SHA-512, Schnorr512
@@ -113,7 +113,7 @@ on Windows with MSYS2 UCRT64 GCC. On Linux run
     ./check
 
 See Proof.txt for the mathematical argument. The certificates directory
-contains the research note, the original witness chain as plain data,
+contains the original witness chain as plain data,
 two additional PARI/GP ECPP proofs and verification instructions.
 Theorem Frozen512.verified in lean/Verified.lean has no hypotheses.
 It proves both primes, nonsingularity, the doubling identity, order,
@@ -122,7 +122,7 @@ For a fresh Lean 4.36.0 and Mathlib replay, use Bash on Linux or WSL.
 
     bash lean/replay.sh
 
-See certificates/README.txt for setup and lean/Replay.txt for results.
+See certificates/README.txt for proof setup and replay instructions.
 The theorem concerns the mathematical domain. The C++ implementation
 and the signature protocols are outside the theorem.
 
@@ -130,7 +130,7 @@ Scope
 -----
 Use disposable test keys. The default x86-64 implementation uses fixed
 widths for key generation, ECDSA, Schnorr512 and ECDH scalar operations.
-Read Audit.txt for the reviewed code, test boundaries and limitations.
+Read Audit.txt for test coverage and limitations.
 Public verification, DER length and public point parsing may vary with
 public inputs. The Schnorr512 format is incompatible with BIP340.
 
@@ -143,11 +143,10 @@ The 512-bit field falls outside the SEC 1 v2.0 field-size profile.
 The strict SEC check therefore returns 2. The test scripts check this
 expected result. The project makes no claim of SEC 2 designation.
 
-The C ABI and release string come from libqsecp512k1.h. Audit.txt and
-Results.txt describe the earlier 8.1.0 builds. The certificate manifest
-retains the 8.1.0 identifier and the Lean project retains its 8.0.0
-identifier. These describe the unchanged domain proof. See Format.txt
-for the wire formats and protocol labels.
+The C interface and release string are defined in libqsecp512k1.h.
+The certificate manifest identifies the original 8.1.0 proof record.
+The Lean project retains its 8.0.0 identifier. The mathematical domain
+is unchanged. See Format.txt for the wire formats and protocol labels.
 
 Test data
 ---------
@@ -156,6 +155,6 @@ under the sample and reference directories contain public keys. The
 binary fixtures are public points and signatures. All scalars embedded
 in test vectors are published examples. Never reuse them as private keys.
 
-The legacy test messages and protocol labels retain their original bytes
+The test messages and current protocol labels retain their original bytes
 for interoperability. SHA256SUMS.txt covers every other packaged file.
 It is a consistency check. The archive carries no publisher signature.

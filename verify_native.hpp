@@ -1,14 +1,13 @@
-/*
- * qsecp512k1
- * Copyright (c) 2026 MORFMOD INC
- * SPDX-License-Identifier: MIT
- */
-
-/*
- * verify_native.hpp
+/*****************************************************************************
  *
- * Fixed-width arithmetic for public verification only.
- */
+ *  verify_native.hpp
+ *
+ *  Fixed-width arithmetic for public verification only.
+ *
+ *  Copyright (c) 2026 MORFMOD INC
+ *  SPDX-License-Identifier: MIT
+ *
+ ****************************************************************************/
 
 #ifndef LIBQSECP512K1_VERIFY_NATIVE_HPP
 #define LIBQSECP512K1_VERIFY_NATIVE_HPP
@@ -61,8 +60,8 @@ inline Proj twice(const Proj &p)
 inline Proj unpack_public(const EC_GROUP *g, const EC_POINT *q, BN_CTX *c)
 {
     std::array<unsigned char, 129> v{};
-    check(EC_POINT_point2oct(g, q, POINT_CONVERSION_UNCOMPRESSED, v.data(), v.size(), c) ==
-              v.size(),
+    check(EC_POINT_point2oct(g, q, POINT_CONVERSION_UNCOMPRESSED, v.data(),
+                             v.size(), c) == v.size(),
           "public coordinates");
     Block x{}, y{};
     std::copy_n(v.begin() + 1, 64, x.begin());
@@ -88,7 +87,8 @@ inline void output(const EC_GROUP *g, EC_POINT *out, const Proj &q, BN_CTX *c)
     v[0] = 4;
     std::copy(x.begin(), x.end(), v.begin() + 1);
     std::copy(y.begin(), y.end(), v.begin() + 65);
-    check(EC_POINT_oct2point(g, out, v.data(), v.size(), c) == 1, "public result");
+    check(EC_POINT_oct2point(g, out, v.data(), v.size(), c) == 1,
+          "public result");
 }
 
 class Table
@@ -131,7 +131,9 @@ public:
             unsigned slot = 0;
             for (unsigned j = 0; j < 8; ++j)
             {
-                slot |= ((bytes[32 * block + 4 * j + row / 8] >> (row % 8)) & 1u) << j;
+                slot |=
+                    ((bytes[32 * block + 4 * j + row / 8] >> (row % 8)) & 1u)
+                    << j;
             }
 
             if (slot)
@@ -141,7 +143,8 @@ public:
         }
     }
 
-    Proj project(const EC_GROUP *g, const BIGNUM *a, const BIGNUM *b, BN_CTX *c) const
+    Proj project(const EC_GROUP *g, const BIGNUM *a, const BIGNUM *b,
+                 BN_CTX *c) const
     {
         const auto &gen = generator_for(g, c);
         Bits left{}, right{};
@@ -163,11 +166,8 @@ public:
         return r;
     }
 
-    void evaluate(const EC_GROUP *g,
-                  EC_POINT *out,
-                  const BIGNUM *a,
-                  const BIGNUM *b,
-                  BN_CTX *c) const
+    void evaluate(const EC_GROUP *g, EC_POINT *out, const BIGNUM *a,
+                  const BIGNUM *b, BN_CTX *c) const
     {
         output(g, out, project(g, a, b, c), c);
     }
@@ -176,11 +176,8 @@ public:
 // Public verification only, for keys with no reusable public table.
 // Width-5 non-adjacent form uses just Q,3Q,...,15Q and their negatives.
 // The last 32 doublings also accumulate the two generator comb blocks.
-inline Proj project_unseen(const EC_GROUP *g,
-                           const BIGNUM *a,
-                           const EC_POINT *pub,
-                           const BIGNUM *b,
-                           BN_CTX *c)
+inline Proj project_unseen(const EC_GROUP *g, const BIGNUM *a,
+                           const EC_POINT *pub, const BIGNUM *b, BN_CTX *c)
 {
     Table::Bits left{}, right{};
     check(!BN_is_negative(a) && !BN_is_negative(b) &&
@@ -253,12 +250,8 @@ inline Proj project_unseen(const EC_GROUP *g,
     return r;
 }
 
-inline void rotating(const EC_GROUP *g,
-                     EC_POINT *out,
-                     const BIGNUM *a,
-                     const EC_POINT *pub,
-                     const BIGNUM *b,
-                     BN_CTX *c)
+inline void rotating(const EC_GROUP *g, EC_POINT *out, const BIGNUM *a,
+                     const EC_POINT *pub, const BIGNUM *b, BN_CTX *c)
 {
     output(g, out, project_unseen(g, a, pub, b, c), c);
 }
@@ -276,7 +269,8 @@ inline bool finite_on_curve(const Proj &q)
     }
 
     Field left = fixed_base::square(q.y) * q.z,
-          right = fixed_base::square(q.x) * q.x + small<7>(fixed_base::square(q.z) * q.z);
+          right = fixed_base::square(q.x) * q.x +
+                  small<7>(fixed_base::square(q.z) * q.z);
     return std::ranges::equal(left.d, right.d);
 }
 
@@ -303,36 +297,43 @@ inline bool matches_ecdsa(const EC_GROUP *g, const Proj &q, const BIGNUM *r)
     }
 
     Integer next(BN_new(), BN_free);
-    check(next && BN_add(next.get(), r, EC_GROUP_get0_order(g)) == 1, "ECDSA second x");
-    return BN_cmp(next.get(), EC_GROUP_get0_field(g)) < 0 && same_x(q, next.get());
+    check(next && BN_add(next.get(), r, EC_GROUP_get0_order(g)) == 1,
+          "ECDSA second x");
+    return BN_cmp(next.get(), EC_GROUP_get0_field(g)) < 0 &&
+           same_x(q, next.get());
 }
 
 // Only for public signature coefficients and public affine conversion.
-inline BIGNUM *inverse_public(BIGNUM *out,const BIGNUM *x,const BIGNUM *mod,BN_CTX *ctx)
+inline BIGNUM *inverse_public(BIGNUM *out, const BIGNUM *x, const BIGNUM *mod,
+                              BN_CTX *ctx)
 {
 #ifdef Q512_GMP_PUBLIC
     (void)ctx;
-    Block xb{},mb{};
-    if (BN_is_negative(x) || BN_is_negative(mod) || BN_bn2binpad(x,xb.data(),64)!=64 ||
-        BN_bn2binpad(mod,mb.data(),64)!=64) return nullptr;
-    mpz_t a,m;
-    mpz_inits(a,m,nullptr);
-    mpz_import(a,64,1,1,1,0,xb.data());
-    mpz_import(m,64,1,1,1,0,mb.data());
-    BIGNUM *result=nullptr;
-    if (mpz_invert(a,a,m)) {
-        size_t n=0;
-        mpz_export(xb.data(),&n,1,1,1,0,a);
-        result=BN_bin2bn(xb.data(),static_cast<int>(n),out);
+    Block xb{}, mb{};
+    if (BN_is_negative(x) || BN_is_negative(mod) ||
+        BN_bn2binpad(x, xb.data(), 64) != 64 ||
+        BN_bn2binpad(mod, mb.data(), 64) != 64)
+        return nullptr;
+    mpz_t a, m;
+    mpz_inits(a, m, nullptr);
+    mpz_import(a, 64, 1, 1, 1, 0, xb.data());
+    mpz_import(m, 64, 1, 1, 1, 0, mb.data());
+    BIGNUM *result = nullptr;
+    if (mpz_invert(a, a, m))
+    {
+        size_t n = 0;
+        mpz_export(xb.data(), &n, 1, 1, 1, 0, a);
+        result = BN_bin2bn(xb.data(), static_cast<int>(n), out);
     }
-    mpz_clears(a,m,nullptr);
+    mpz_clears(a, m, nullptr);
     return result;
 #else
-    return BN_mod_inverse(out,x,mod,ctx);
+    return BN_mod_inverse(out, x, mod, ctx);
 #endif
 }
 
-inline bool matches_schnorr(const EC_GROUP *g, const Proj &q, const BIGNUM *rx, BN_CTX *c)
+inline bool matches_schnorr(const EC_GROUP *g, const Proj &q, const BIGNUM *rx,
+                            BN_CTX *c)
 {
     if (!finite_on_curve(q) || !same_x(q, rx))
     {
@@ -345,8 +346,9 @@ inline bool matches_schnorr(const EC_GROUP *g, const Proj &q, const BIGNUM *rx, 
     BIGNUM *num = BN_CTX_get(c);
     BIGNUM *inv = BN_CTX_get(c);
     const BIGNUM *p = EC_GROUP_get0_field(g);
-    bool ok = inv && BN_bin2bn(z.data(), 64, den) && BN_bin2bn(y.data(), 64, num) &&
-              inverse_public(inv, den, p, c) && BN_mod_mul(num, num, inv, p, c) == 1;
+    bool ok = inv && BN_bin2bn(z.data(), 64, den) &&
+              BN_bin2bn(y.data(), 64, num) && inverse_public(inv, den, p, c) &&
+              BN_mod_mul(num, num, inv, p, c) == 1;
     const bool even = ok && !BN_is_odd(num);
     BN_CTX_end(c);
     check(ok, "public ordinate");

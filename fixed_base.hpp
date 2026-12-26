@@ -1,14 +1,13 @@
-/*
- * qsecp512k1
- * Copyright (c) 2026 MORFMOD INC
- * SPDX-License-Identifier: MIT
- */
-
-/*
- * fixed_base.hpp
+/*****************************************************************************
  *
- * Fixed-width field arithmetic and generator multiplication.
- */
+ *  fixed_base.hpp
+ *
+ *  Fixed-width field arithmetic and generator multiplication.
+ *
+ *  Copyright (c) 2026 MORFMOD INC
+ *  SPDX-License-Identifier: MIT
+ *
+ ****************************************************************************/
 
 #ifndef LIBQSECP512K1_FIXED_BASE_HPP
 #define LIBQSECP512K1_FIXED_BASE_HPP
@@ -16,7 +15,8 @@
 // Internal to the qsecp512k1 implementation. No API for caller-selected nonces.
 // Requires unsigned 128-bit arithmetic and little-endian limbs.
 #include "evp_support.hpp"
-#if defined(__x86_64__) && defined(__GNUC__) && defined(__ADX__) && defined(__BMI2__) && !defined(Q512_PORTABLE_PRODUCT)
+#if defined(__x86_64__) && defined(__GNUC__) && defined(__ADX__) && \
+    defined(__BMI2__) && !defined(Q512_PORTABLE_PRODUCT)
 #include "product_x64.hpp"
 #define Q512_FIXED_PRODUCT_X64 1
 #endif
@@ -48,7 +48,8 @@ inline Word word_mask(Word bit)
 
 // The checker only releases protocol outputs or one explicit operation
 // status. It never releases a scalar, raw ECDH secret or nonce parity.
-template<class T> inline void publish(T &x)
+template <class T>
+inline void publish(T &x)
 {
 #ifdef QSECP_CT_TEST
     VALGRIND_MAKE_MEM_DEFINED(&x, sizeof(x));
@@ -69,8 +70,8 @@ struct Field
 };
 
 inline constexpr Word C = 4404797;
-inline constexpr Field prime{
-    {0 - C, ~Word(1), ~Word(0), ~Word(0), ~Word(0), ~Word(0), ~Word(0), ~Word(0)}};
+inline constexpr Field prime{{0 - C, ~Word(1), ~Word(0), ~Word(0), ~Word(0),
+                              ~Word(0), ~Word(0), ~Word(0)}};
 inline constexpr Field one{{1}};
 static_assert(std::endian::native == std::endian::little);
 
@@ -184,7 +185,7 @@ inline Field operator*(const Field &x, const Field &y)
 {
 #ifdef Q512_FIXED_PRODUCT_X64
     Word t[16];
-    products::mul_8x8_asm(x.d,y.d,t);
+    products::mul_8x8_asm(x.d, y.d, t);
 #else
     Word t[16]{};
     for (unsigned i = 0; i < 8; ++i)
@@ -207,7 +208,7 @@ inline Field square(const Field &x)
 {
 #ifdef Q512_FIXED_PRODUCT_X64
     Word t[16];
-    products::sqr_8x8_asm(x.d,t);
+    products::sqr_8x8_asm(x.d, t);
 #else
     Word t[16]{};
     for (unsigned i = 0; i < 7; ++i)
@@ -277,7 +278,8 @@ inline Proj base()
               BN_bn2binpad(gy.get(), y.data(), 64) == 64,
           "base encoding");
     Block test{};
-    check(BN_bn2binpad(EC_GROUP_get0_field(g), test.data(), 64) == 64 && test == pack(prime),
+    check(BN_bn2binpad(EC_GROUP_get0_field(g), test.data(), 64) == 64 &&
+              test == pack(prime),
           "fixed field");
     return {unpack(x), unpack(y), one};
 }
@@ -345,8 +347,7 @@ inline Proj multiply_bytes(const Block &k)
     static const Comb comb;
     State st;
     std::reverse_copy(k.begin(), k.end(), st.k.begin());
-    check(RAND_priv_bytes(st.noise.data(), 64) == 1,
-          "fixed-base input");
+    check(RAND_priv_bytes(st.noise.data(), 64) == 1, "fixed-base input");
     // Random nonzero projective representation of (0:1:0).
     st.noise[0] &= 0x7f;
     st.noise[63] |= 1;

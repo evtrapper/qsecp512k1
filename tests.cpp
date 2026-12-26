@@ -1,14 +1,13 @@
-/*
- * qsecp512k1
- * Copyright (c) 2026 MORFMOD INC
- * SPDX-License-Identifier: MIT
- */
-
-/*
- * tests.cpp
+/*****************************************************************************
  *
- * Signature, agreement, compatibility and concurrency tests.
- */
+ *  tests.cpp
+ *
+ *  Signature, agreement, compatibility and concurrency tests.
+ *
+ *  Copyright (c) 2026 MORFMOD INC
+ *  SPDX-License-Identifier: MIT
+ *
+ ****************************************************************************/
 
 #include "verify_public.hpp"
 
@@ -83,7 +82,8 @@ std::vector<Byte> unhex(std::string_view text)
     constexpr std::string_view alphabet = "0123456789abcdef";
     for (size_t j = 0; j < out.size(); ++j)
     {
-        size_t hi = alphabet.find(text[2 * j]), lo = alphabet.find(text[2 * j + 1]);
+        size_t hi = alphabet.find(text[2 * j]),
+               lo = alphabet.find(text[2 * j + 1]);
         require(hi < 16 && lo < 16, "hex alphabet");
         out[j] = static_cast<Byte>(hi * 16 + lo);
     }
@@ -108,7 +108,8 @@ void known_answers()
         auto msg = unhex(row.msg), expected = unhex(row.sig);
         auto sig = curve512::detail::sign_scalar(d, msg, a);
         require(std::ranges::equal(sig, expected), "known signature");
-        require(verify_schnorr(pk, msg, expected) && !verify_schnorr_v3(pk, msg, expected) &&
+        require(verify_schnorr(pk, msg, expected) &&
+                    !verify_schnorr_v3(pk, msg, expected) &&
                     !verify_schnorr_v4(pk, msg, expected),
                 "format separation");
     }
@@ -116,10 +117,12 @@ void known_answers()
             "opposite key normalization");
     auto sig = unhex(rows[0].sig);
     auto pub = hex(rows[0].pub);
-    auto p = hex("ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
-                 "fffffffffffffffffffffffffffffffffffffffffffffffeffffffffffbcc9c3");
-    auto n = hex("fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe"
-                 "69ec6fc3772e851948fbc8b385ef3679802422c6d486bfb974ea2fbb99fc376d");
+    auto p =
+        hex("ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+            "fffffffffffffffffffffffffffffffffffffffffffffffeffffffffffbcc9c3");
+    auto n =
+        hex("fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe"
+            "69ec6fc3772e851948fbc8b385ef3679802422c6d486bfb974ea2fbb99fc376d");
     require(!verify_schnorr(p, {}, sig), "x=p");
     std::copy(n.begin(), n.end(), sig.begin() + 64);
     require(!verify_schnorr(pub, {}, sig), "s=n");
@@ -141,9 +144,11 @@ void known_answers()
     require(one == key.sign_with_aux({}, aux), "repeatability");
     aux.back() = 1;
     auto two = key.sign_with_aux({}, aux);
-    require(one != two && verify_schnorr(key.public_key(), {}, two), "auxiliary binding");
+    require(one != two && verify_schnorr(key.public_key(), {}, two),
+            "auxiliary binding");
     auto fresh = key.sign({});
-    require(fresh != key.sign({}) && verify_schnorr(key.public_key(), {}, fresh),
+    require(fresh != key.sign({}) &&
+                verify_schnorr(key.public_key(), {}, fresh),
             "fresh auxiliary data");
     std::cout
         << "PASS  12 Schnorr512 vectors, parity, bounds, auxiliary inputs and version separation\n";
@@ -165,10 +170,12 @@ void previous()
         auto pk = hex(row.pub);
         auto msg = unhex(row.msg), sig = unhex(row.sig);
         require(verify_schnorr_v4(pk, msg, sig), "v4 compatibility");
-        require(!verify_schnorr(pk, msg, sig) && !verify_schnorr_v3(pk, msg, sig),
+        require(!verify_schnorr(pk, msg, sig) &&
+                    !verify_schnorr_v3(pk, msg, sig),
                 "v4 isolation");
     }
-    std::cout << "PASS  All 12 archived v4 signatures verified only in v4 mode\n";
+    std::cout
+        << "PASS  All 12 archived v4 signatures verified only in v4 mode\n";
 }
 
 void fixed()
@@ -178,16 +185,19 @@ void fixed()
     pk.back() = 1;
     Signature proof{};
     proof[63] = 1;
-    auto response = hex("4e533ab5838391fda7bc0a78695e859a209f362a2d43c9c4bdde5a89559763cf"
-                        "3c30ff830bc54aa652dedb3c084b0a2f33b069f50e72bac9d1ded4af93a5437c");
+    auto response =
+        hex("4e533ab5838391fda7bc0a78695e859a209f362a2d43c9c4bdde5a89559763cf"
+            "3c30ff830bc54aa652dedb3c084b0a2f33b069f50e72bac9d1ded4af93a5437c");
     std::copy(response.begin(), response.end(), proof.begin() + 64);
     constexpr std::string_view text = "curve512 test";
     Input msg(reinterpret_cast<const Byte *>(text.data()), text.size());
-    require(verify_schnorr_v3(pk, msg, proof) && !verify_schnorr_v4(pk, msg, proof) &&
+    require(verify_schnorr_v3(pk, msg, proof) &&
+                !verify_schnorr_v4(pk, msg, proof) &&
                 !verify_schnorr(pk, msg, proof),
             "legacy separation");
-    auto n = hex("fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe"
-                 "7b177b2b4749122572292dee30b0c9d7c4f6f17902c6f0c95fbaab508736a03b");
+    auto n =
+        hex("fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe"
+            "7b177b2b4749122572292dee30b0c9d7c4f6f17902c6f0c95fbaab508736a03b");
     std::copy(n.begin(), n.end(), proof.begin() + 64);
     require(!verify_schnorr_v3(pk, msg, proof), "s=n");
     std::fill(proof.begin() + 64, proof.end(), 0);
@@ -210,10 +220,13 @@ void signing()
         }
         auto s = sk.sign(msg);
         auto d = ek.sign(msg);
-        require(verify_schnorr(pk, msg, s) && verify_ecdsa(ec, msg, d), "round trip");
-        require(!verify_schnorr(alternate.public_key(), msg, s), "wrong public key");
+        require(verify_schnorr(pk, msg, s) && verify_ecdsa(ec, msg, d),
+                "round trip");
+        require(!verify_schnorr(alternate.public_key(), msg, s),
+                "wrong public key");
         msg.push_back(42);
-        require(!verify_schnorr(pk, msg, s) && !verify_ecdsa(ec, msg, d), "message mismatch");
+        require(!verify_schnorr(pk, msg, s) && !verify_ecdsa(ec, msg, d),
+                "message mismatch");
         msg.pop_back();
         s[23] ^= 1;
         require(!verify_schnorr(pk, msg, s), "R mismatch");
@@ -245,13 +258,8 @@ XOnly hmac(Input key, Input bytes)
 {
     unsigned len = 0;
     XOnly out{};
-    require(HMAC(EVP_sha512(),
-                 key.data(),
-                 static_cast<int>(key.size()),
-                 bytes.data(),
-                 bytes.size(),
-                 out.data(),
-                 &len) &&
+    require(HMAC(EVP_sha512(), key.data(), static_cast<int>(key.size()),
+                 bytes.data(), bytes.size(), out.data(), &len) &&
                 len == 64,
             "HMAC reference");
     return out;
@@ -271,17 +279,21 @@ void reference_agreement()
     auto result = local.derive(gen, context);
     auto point = local.public_key();
     constexpr std::string_view salt = "secp512k1-v5/ECDH-HKDF-SHA512/v1";
-    auto prk = hmac(Input(reinterpret_cast<const Byte *>(salt.data()), salt.size()),
-                    Input(point).subspan(1));
+    auto prk =
+        hmac(Input(reinterpret_cast<const Byte *>(salt.data()), salt.size()),
+             Input(point).subspan(1));
     std::array<Byte, 134> info{};
-    std::copy(std::min(gen, point).begin(), std::min(gen, point).end(), info.begin());
-    std::copy(std::max(gen, point).begin(), std::max(gen, point).end(), info.begin() + 65);
+    std::copy(std::min(gen, point).begin(), std::min(gen, point).end(),
+              info.begin());
+    std::copy(std::max(gen, point).begin(), std::max(gen, point).end(),
+              info.begin() + 65);
     std::copy(context.begin(), context.end(), info.begin() + 130);
     info.back() = 1;
     auto expected = hmac(prk, info);
     require(std::ranges::equal(result.bytes(), Input(expected).first(32)),
             "reference agreement");
-    std::cout << "PASS  Public generator fixture and independent HMAC expansion\n";
+    std::cout
+        << "PASS  Public generator fixture and independent HMAC expansion\n";
 }
 
 void agreement()
@@ -293,7 +305,8 @@ void agreement()
         auto p = first.public_key(), q = second.public_key();
         auto a = first.derive(q, label), b = second.derive(p, label);
         require(a.equals(b) && a.bytes().size() == 32, "agreement");
-        require(!a.equals(first.derive(third.public_key(), label)), "third key");
+        require(!a.equals(first.derive(third.public_key(), label)),
+                "third key");
         label[0] ^= 1;
         require(!a.equals(first.derive(q, label)), "context");
         reject(
@@ -352,16 +365,19 @@ void public_math()
     auto *c = ctx.get();
     auto q = new_point(g), want = new_point(g), got = new_point(g);
     auto a = hex_integer("D9512"), b = hex_integer("1");
-    require(c && EC_POINT_mul(g, q.get(), a.get(), nullptr, nullptr, c) == 1, "base fixture");
+    require(c && EC_POINT_mul(g, q.get(), a.get(), nullptr, nullptr, c) == 1,
+            "base fixture");
     public_verify::Table table(g, q.get(), c);
     auto compare = [&]
     {
         table.evaluate(g, got.get(), a.get(), b.get(), c);
-        require(EC_POINT_mul(g, want.get(), a.get(), q.get(), b.get(), c) == 1 &&
+        require(EC_POINT_mul(g, want.get(), a.get(), q.get(), b.get(), c) ==
+                        1 &&
                     EC_POINT_cmp(g, want.get(), got.get(), c) == 0,
                 "public table equation");
         public_verify::rotating(g, got.get(), a.get(), q.get(), b.get(), c);
-        require(EC_POINT_cmp(g, want.get(), got.get(), c) == 0, "rotating public equation");
+        require(EC_POINT_cmp(g, want.get(), got.get(), c) == 0,
+                "rotating public equation");
     };
     auto *n = EC_GROUP_get0_order(g);
     require(BN_sub(a.get(), n, a.get()) == 1, "opposite point");
@@ -370,13 +386,16 @@ void public_math()
     BN_zero(a.get());
     BN_zero(b.get());
     compare();
-    require(BN_copy(a.get(), n) && BN_copy(b.get(), n) && BN_sub_word(b.get(), 1), "order");
+    require(BN_copy(a.get(), n) && BN_copy(b.get(), n) &&
+                BN_sub_word(b.get(), 1),
+            "order");
     compare();
     for (int j = 0; j < 512; ++j)
     {
         BN_zero(a.get());
         BN_zero(b.get());
-        require(BN_set_bit(a.get(), j) && BN_set_bit(b.get(), 511 - j), "basis");
+        require(BN_set_bit(a.get(), j) && BN_set_bit(b.get(), 511 - j),
+                "basis");
         compare();
     }
     std::array<Byte, 64> buf{};
@@ -408,20 +427,18 @@ void rotating_signatures()
     auto provider_sign = [](EVP_PKEY *key, Input m)
     {
         support::Digest ctx(EVP_MD_CTX_new(), EVP_MD_CTX_free);
-        require(ctx && EVP_DigestSignInit_ex(ctx.get(),
-                                             nullptr,
-                                             "SHA512",
-                                             nullptr,
-                                             nullptr,
-                                             key,
-                                             nullptr) == 1,
+        require(ctx &&
+                    EVP_DigestSignInit_ex(ctx.get(), nullptr, "SHA512", nullptr,
+                                          nullptr, key, nullptr) == 1,
                 "EVP test signer init");
         size_t n = 0;
-        require(EVP_DigestSign(ctx.get(), nullptr, &n, m.data(), m.size()) == 1 && n > 0 &&
-                    n <= 137,
+        require(EVP_DigestSign(ctx.get(), nullptr, &n, m.data(), m.size()) ==
+                        1 &&
+                    n > 0 && n <= 137,
                 "EVP test signer length");
         support::Bytes der(n);
-        require(EVP_DigestSign(ctx.get(), der.data(), &n, m.data(), m.size()) == 1,
+        require(EVP_DigestSign(ctx.get(), der.data(), &n, m.data(), m.size()) ==
+                    1,
                 "EVP test signer");
         der.resize(n);
         return der;
@@ -452,9 +469,10 @@ void rotating_signatures()
         require(t.first != t.second, "fresh ECDSA signatures");
         support::Bytes wire(t.ours.begin(), t.ours.end());
         auto imported = support::import_domain(&wire);
-        require(support::verify_message(imported.get(), t.message, t.first) &&
-                    support::verify_message(imported.get(), t.message, t.second),
-                "EVP checks both signatures");
+        require(
+            support::verify_message(imported.get(), t.message, t.first) &&
+                support::verify_message(imported.get(), t.message, t.second),
+            "EVP checks both signatures");
         auto other = support::fresh(support::checked_parameters());
         auto compressed = support::public_bytes(other.get());
         require(compressed.size() == t.provider.size(), "EVP point length");
@@ -493,7 +511,8 @@ void rotating_signatures()
                 "wrong rotating key");
         auto m = t.message;
         m.push_back(0);
-        require(!verify_ecdsa(t.ours, m, t.first) && !verify_ecdsa(t.provider, m, t.external) &&
+        require(!verify_ecdsa(t.ours, m, t.first) &&
+                    !verify_ecdsa(t.provider, m, t.external) &&
                     !verify_schnorr(t.schnorr, m, t.sig),
                 "rotating message rejection");
         auto bad = t.first;
@@ -514,7 +533,8 @@ void rotating_signatures()
         bad = t.external;
         bad.push_back(0);
         require(!verify_ecdsa(t.provider, t.message, bad) &&
-                    !verify_ecdsa(t.ours, t.message, Input(t.first).first(t.first.size() - 1)),
+                    !verify_ecdsa(t.ours, t.message,
+                                  Input(t.first).first(t.first.size() - 1)),
                 "bad DER length");
     }
     warm_first();
@@ -565,7 +585,8 @@ void warm()
 
     AgreementKey a, b, c;
     std::array<Byte, 2> label{19, 5};
-    auto x = a.derive(b.public_key(), label), y = c.derive(b.public_key(), label);
+    auto x = a.derive(b.public_key(), label),
+         y = c.derive(b.public_key(), label);
     require(!x.equals(y) && y.equals(b.derive(c.public_key(), label)) &&
                 x.equals(b.derive(a.public_key(), label)),
             "local key binding");

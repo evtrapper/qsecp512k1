@@ -4,8 +4,6 @@
 /check
 /results*/
 /vendor/
-/win64-epyc/
-/linux-epyc/
 *.tmp
 *.bak
 *.dmp
@@ -24,13 +22,10 @@
 *.log
 *.zip
 # Local settings and key material
-.vs/
-.vscode/
-.idea/
-.DS_Store
+.*
+!.gitattributes
+!.gitignore
 Thumbs.db
-.env
-.env.*
 *.key
 *.p8
 *.jks
@@ -51,7 +46,6 @@ bitcoin.conf
 !/reference/legacy/v4-public.pem
 
 # Local Lean dependencies and build products
-/lean/.lake/
 /lean/lake-manifest.json
 *.olean
 *.ilean

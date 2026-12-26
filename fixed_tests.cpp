@@ -1,14 +1,13 @@
-/*
- * qsecp512k1
- * Copyright (c) 2026 MORFMOD INC
- * SPDX-License-Identifier: MIT
- */
-
-/*
- * fixed_tests.cpp
+/*****************************************************************************
  *
- * Check fixed-width operations against OpenSSL.
- */
+ *  fixed_tests.cpp
+ *
+ *  Check fixed-width operations against OpenSSL.
+ *
+ *  Copyright (c) 2026 MORFMOD INC
+ *  SPDX-License-Identifier: MIT
+ *
+ ****************************************************************************/
 
 // Deterministic public fixtures only. The reference uses OpenSSL BIGNUM
 // and an independently constructed group that obtains G by doubling H.
@@ -59,9 +58,12 @@ void field_tests(const BIGNUM *p, BN_CTX *ctx)
     auto test = [&](const Block &a, const Block &b, bool invert)
     {
         auto x = num(a), y = num(b);
-        const auto u = f::canonical(f::unpack(a)), v = f::canonical(f::unpack(b));
-        check(BN_nnmod(x.get(), x.get(), p, ctx) == 1 && bytes(x.get()) == f::pack(u) &&
-                  BN_nnmod(y.get(), y.get(), p, ctx) == 1 && bytes(y.get()) == f::pack(v),
+        const auto u = f::canonical(f::unpack(a)),
+                   v = f::canonical(f::unpack(b));
+        check(BN_nnmod(x.get(), x.get(), p, ctx) == 1 &&
+                  bytes(x.get()) == f::pack(u) &&
+                  BN_nnmod(y.get(), y.get(), p, ctx) == 1 &&
+                  bytes(y.get()) == f::pack(v),
               "field reduction");
         check(BN_mod_add(t.get(), x.get(), y.get(), p, ctx) == 1 &&
                   bytes(t.get()) == f::pack(u + v),
@@ -72,7 +74,8 @@ void field_tests(const BIGNUM *p, BN_CTX *ctx)
         check(BN_mod_mul(t.get(), x.get(), y.get(), p, ctx) == 1 &&
                   bytes(t.get()) == f::pack(u * v),
               "multiplication");
-        check(BN_mod_sqr(t.get(), x.get(), p, ctx) == 1 && bytes(t.get()) == f::pack(u * u) &&
+        check(BN_mod_sqr(t.get(), x.get(), p, ctx) == 1 &&
+                  bytes(t.get()) == f::pack(u * u) &&
                   bytes(t.get()) == f::pack(f::square(u)),
               "square");
         check(BN_mod_mul(t.get(), x.get(), factor.get(), p, ctx) == 1 &&
@@ -82,14 +85,17 @@ void field_tests(const BIGNUM *p, BN_CTX *ctx)
         if (curve512::public_verify::glv_enabled())
         {
             namespace glv = curve512::public_verify::fast_glv;
-            check(f::pack(glv::plus(u,v))==f::pack(u+v) &&
-                  f::pack(glv::minus(u,v))==f::pack(u-v) &&
-                  f::pack(glv::scale2<1>(u))==f::pack(u+u), "public add, subtract, double");
-            const Field half=glv::half(u);
-            check(f::pack(half+half)==f::pack(u) && f::pack(f::canonical(half))==f::pack(half),
+            check(f::pack(glv::plus(u, v)) == f::pack(u + v) &&
+                      f::pack(glv::minus(u, v)) == f::pack(u - v) &&
+                      f::pack(glv::scale2<1>(u)) == f::pack(u + u),
+                  "public add, subtract, double");
+            const Field half = glv::half(u);
+            check(f::pack(half + half) == f::pack(u) &&
+                      f::pack(f::canonical(half)) == f::pack(half),
                   "public half");
             check(f::pack(glv::fe_mul(u, v)) == f::pack(u * v) &&
-                  f::pack(glv::fe_sqr(u)) == f::pack(f::square(u)), "GLV field comparison");
+                      f::pack(glv::fe_sqr(u)) == f::pack(f::square(u)),
+                  "GLV field comparison");
         }
 #endif
         if (invert && !BN_is_zero(x.get()))
@@ -142,7 +148,8 @@ void field_tests(const BIGNUM *p, BN_CTX *ctx)
 
 void point_tests(const EC_GROUP *g, BN_CTX *ctx)
 {
-    auto x = hex_integer("0"), y = hex_integer("0"), t = hex_integer("0"), k = hex_integer("0");
+    auto x = hex_integer("0"), y = hex_integer("0"), t = hex_integer("0"),
+         k = hex_integer("0");
     auto want = new_point(g);
     auto p = EC_GROUP_get0_field(g);
     auto n = EC_GROUP_get0_order(g);
@@ -153,13 +160,14 @@ void point_tests(const EC_GROUP *g, BN_CTX *ctx)
         if (EC_POINT_is_at_infinity(g, point) == 1)
         {
             auto yy = num(f::pack(a.y));
-            check(BN_is_zero(z.get()) && f::pack(a.x) == Block{} && !BN_is_zero(yy.get()) &&
-                      BN_cmp(yy.get(), p) < 0,
+            check(BN_is_zero(z.get()) && f::pack(a.x) == Block{} &&
+                      !BN_is_zero(yy.get()) && BN_cmp(yy.get(), p) < 0,
                   "projective identity");
             return;
         }
         check(!BN_is_zero(z.get()) &&
-                  EC_POINT_get_affine_coordinates(g, point, x.get(), y.get(), ctx) == 1 &&
+                  EC_POINT_get_affine_coordinates(g, point, x.get(), y.get(),
+                                                  ctx) == 1 &&
                   BN_mod_mul(t.get(), x.get(), z.get(), p, ctx) == 1 &&
                   bytes(t.get()) == f::pack(a.x) &&
                   BN_mod_mul(t.get(), y.get(), z.get(), p, ctx) == 1 &&
@@ -175,13 +183,16 @@ void point_tests(const EC_GROUP *g, BN_CTX *ctx)
     equal(f::add(generator, generator), want.get());
     check(EC_POINT_set_to_infinity(g, want.get()) == 1, "identity");
     equal(f::add(Proj{}, Proj{}), want.get());
-    equal(f::add(generator, Proj{generator.x, Field{} - generator.y, generator.z}), want.get());
+    equal(f::add(generator,
+                 Proj{generator.x, Field{} - generator.y, generator.z}),
+          want.get());
     auto compare = [&]
     {
         check(EC_POINT_mul(g, want.get(), k.get(), nullptr, nullptr, ctx) == 1,
               "OpenSSL multiplication");
         f::Block raw{};
-        check(BN_bn2binpad(k.get(), raw.data(), 64) == 64, "fixed test encoding");
+        check(BN_bn2binpad(k.get(), raw.data(), 64) == 64,
+              "fixed test encoding");
         equal(f::multiply_bytes(raw), want.get());
         if (EC_POINT_is_at_infinity(g, want.get()) == 1)
         {
@@ -229,31 +240,39 @@ try
 #ifdef CURVE512_GLV_X64
     if (curve512::public_verify::glv_enabled())
     {
-        namespace glv=curve512::public_verify::fast_glv;
-        auto point=new_point(g.get());
+        namespace glv = curve512::public_verify::fast_glv;
+        auto point = new_point(g.get());
         std::mt19937_64 rng(0x9509abcd);
-        for (int i=0;i<2052;++i)
+        for (int i = 0; i < 2052; ++i)
         {
-            std::array<unsigned char,65> wire{};
-            wire[0]=static_cast<unsigned char>(2+(i&1));
-            auto x=sample(rng);
-            if (i==0 || i==1) x=f::pack(f::prime);
-            if (i==2 || i==3) x.fill(0xff);
-            std::copy(x.begin(),x.end(),wire.begin()+1);
+            std::array<unsigned char, 65> wire{};
+            wire[0] = static_cast<unsigned char>(2 + (i & 1));
+            auto x = sample(rng);
+            if (i == 0 || i == 1)
+                x = f::pack(f::prime);
+            if (i == 2 || i == 3)
+                x.fill(0xff);
+            std::copy(x.begin(), x.end(), wire.begin() + 1);
             glv::Aff pub;
-            bool accepted=glv::decode_affine(wire.data(),pub);
-            bool reference=EC_POINT_oct2point(g.get(),point.get(),wire.data(),wire.size(),ctx.get())==1;
-            check(accepted==reference,"compressed key parsing");
+            bool accepted = glv::decode_affine(wire.data(), pub);
+            bool reference =
+                EC_POINT_oct2point(g.get(), point.get(), wire.data(),
+                                   wire.size(), ctx.get()) == 1;
+            check(accepted == reference, "compressed key parsing");
             if (accepted)
             {
-                auto a=curve512::public_verify::unpack_public(g.get(),point.get(),ctx.get());
-                check(f::pack(a.x)==f::pack(pub.x) && f::pack(a.y)==f::pack(pub.y),"decoded coordinates");
+                auto a = curve512::public_verify::unpack_public(
+                    g.get(), point.get(), ctx.get());
+                check(f::pack(a.x) == f::pack(pub.x) &&
+                          f::pack(a.y) == f::pack(pub.y),
+                      "decoded coordinates");
             }
             ERR_clear_error();
-            wire[0]=4;
-            check(!glv::decode_affine(wire.data(),pub),"invalid prefix");
+            wire[0] = 4;
+            check(!glv::decode_affine(wire.data(), pub), "invalid prefix");
         }
-        std::cout<<"PASS  2052 compressed-key comparisons and 2052 invalid prefixes\n";
+        std::cout
+            << "PASS  2052 compressed-key comparisons and 2052 invalid prefixes\n";
     }
 #endif
     return 0;

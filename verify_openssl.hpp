@@ -1,14 +1,13 @@
-/*
- * qsecp512k1
- * Copyright (c) 2026 MORFMOD INC
- * SPDX-License-Identifier: MIT
- */
-
-/*
- * verify_openssl.hpp
+/*****************************************************************************
  *
- * OpenSSL arithmetic for public verification only.
- */
+ *  verify_openssl.hpp
+ *
+ *  OpenSSL arithmetic for public verification only.
+ *
+ *  Copyright (c) 2026 MORFMOD INC
+ *  SPDX-License-Identifier: MIT
+ *
+ ****************************************************************************/
 
 #ifndef LIBQSECP512K1_VERIFY_OPENSSL_HPP
 #define LIBQSECP512K1_VERIFY_OPENSSL_HPP
@@ -35,17 +34,16 @@ public:
         for (unsigned block = 0; block < 2; ++block)
         {
             entries.push_back(new_point(g));
-            check(EC_POINT_set_to_infinity(g, entries.back().get()) == 1, "comb zero");
+            check(EC_POINT_set_to_infinity(g, entries.back().get()) == 1,
+                  "comb zero");
             for (unsigned bit = 0; bit < 8; ++bit)
             {
                 for (unsigned k = 0; k < (1u << bit); ++k)
                 {
                     Point next = new_point(g);
-                    check(EC_POINT_add(g,
-                                       next.get(),
+                    check(EC_POINT_add(g, next.get(),
                                        entries[block * 256 + k].get(),
-                                       tooth.get(),
-                                       c) == 1,
+                                       tooth.get(), c) == 1,
                           "public sums");
                     entries.push_back(std::move(next));
                 }
@@ -57,7 +55,8 @@ public:
 
                 for (unsigned j = 0; j < 32; ++j)
                 {
-                    check(EC_POINT_dbl(g, tooth.get(), tooth.get(), c) == 1, "public tooth");
+                    check(EC_POINT_dbl(g, tooth.get(), tooth.get(), c) == 1,
+                          "public tooth");
                 }
             }
         }
@@ -65,23 +64,23 @@ public:
 
     typedef std::array<unsigned char, 64> Bits;
 
-    void add_row(const EC_GROUP *g,
-                 EC_POINT *out,
-                 const Bits &bytes,
-                 unsigned row,
-                 BN_CTX *c) const
+    void add_row(const EC_GROUP *g, EC_POINT *out, const Bits &bytes,
+                 unsigned row, BN_CTX *c) const
     {
         for (unsigned block = 0; block < 2; ++block)
         {
             unsigned slot = 0;
             for (unsigned j = 0; j < 8; ++j)
             {
-                slot |= ((bytes[32 * block + 4 * j + row / 8] >> (row % 8)) & 1u) << j;
+                slot |=
+                    ((bytes[32 * block + 4 * j + row / 8] >> (row % 8)) & 1u)
+                    << j;
             }
 
             if (slot)
             {
-                check(EC_POINT_add(g, out, out, entries[256 * block + slot].get(), c) == 1,
+                check(EC_POINT_add(g, out, out,
+                                   entries[256 * block + slot].get(), c) == 1,
                       "verify add");
             }
         }
@@ -90,15 +89,13 @@ public:
     static const Table &generator_for(const EC_GROUP *g, BN_CTX *c)
     {
         // Only the fixed qsecp512k1 domain enters this helper.
-        static thread_local const Table generator(g, EC_GROUP_get0_generator(g), c);
+        static thread_local const Table generator(g, EC_GROUP_get0_generator(g),
+                                                  c);
         return generator;
     }
 
-    void evaluate(const EC_GROUP *g,
-                  EC_POINT *out,
-                  const BIGNUM *a,
-                  const BIGNUM *b,
-                  BN_CTX *c) const
+    void evaluate(const EC_GROUP *g, EC_POINT *out, const BIGNUM *a,
+                  const BIGNUM *b, BN_CTX *c) const
     {
         const auto &generator = generator_for(g, c);
         Bits left{}, right{};
@@ -122,12 +119,8 @@ public:
 // Public verification only, for keys with no reusable public table.
 // Width-5 non-adjacent form uses just Q,3Q,...,15Q and their negatives.
 // The last 32 doublings also accumulate the two generator comb blocks.
-inline void rotating(const EC_GROUP *g,
-                     EC_POINT *out,
-                     const BIGNUM *a,
-                     const EC_POINT *pub,
-                     const BIGNUM *b,
-                     BN_CTX *c)
+inline void rotating(const EC_GROUP *g, EC_POINT *out, const BIGNUM *a,
+                     const EC_POINT *pub, const BIGNUM *b, BN_CTX *c)
 {
     Table::Bits left{}, right{};
     check(!BN_is_negative(a) && !BN_is_negative(b) &&
@@ -175,14 +168,16 @@ inline void rotating(const EC_GROUP *g,
         Point q = new_point(g), neg = new_point(g);
         if (j)
         {
-            check(EC_POINT_add(g, q.get(), odd[2 * j - 2].get(), twice.get(), c) == 1,
+            check(EC_POINT_add(g, q.get(), odd[2 * j - 2].get(), twice.get(),
+                               c) == 1,
                   "public odd multiple");
         }
         else
         {
             check(EC_POINT_copy(q.get(), pub) == 1, "public point copy");
         }
-        check(EC_POINT_copy(neg.get(), q.get()) == 1 && EC_POINT_invert(g, neg.get(), c) == 1,
+        check(EC_POINT_copy(neg.get(), q.get()) == 1 &&
+                  EC_POINT_invert(g, neg.get(), c) == 1,
               "public odd complement");
         odd.push_back(std::move(q));
         odd.push_back(std::move(neg));
@@ -192,7 +187,8 @@ inline void rotating(const EC_GROUP *g,
     {
         if (i < top)
         {
-            check(EC_POINT_dbl(g, out, out, c) == 1, "public equation doubling");
+            check(EC_POINT_dbl(g, out, out, c) == 1,
+                  "public equation doubling");
         }
 
         if (i < 32)
@@ -202,7 +198,8 @@ inline void rotating(const EC_GROUP *g,
         const int digit = digits[i];
         if (digit)
         {
-            const unsigned index = digit > 0 ? unsigned(digit - 1) : unsigned(-digit);
+            const unsigned index =
+                digit > 0 ? unsigned(digit - 1) : unsigned(-digit);
             check(EC_POINT_add(g, out, out, odd[index].get(), c) == 1,
                   "public equation addition");
         }

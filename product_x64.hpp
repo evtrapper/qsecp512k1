@@ -1,8 +1,13 @@
-/*
- * qsecp512k1
- * Copyright (c) 2026 MORFMOD INC
- * SPDX-License-Identifier: MIT
- */
+/*****************************************************************************
+ *
+ *  product_x64.hpp
+ *
+ *  Fixed-schedule products for x86-64.
+ *
+ *  Copyright (c) 2026 MORFMOD INC
+ *  SPDX-License-Identifier: MIT
+ *
+ ****************************************************************************/
 
 // Fixed-schedule raw products. No public-verification shortcuts here.
 // The caller selects the CPU features and its own reduction policy.
@@ -65,25 +70,27 @@ inline void mul_8x8_asm(const uint64_t *a, const uint64_t *b, uint64_t *t)
         "adcq $0, %%rbx\n\t"
         "movq %%r8, 0(%[t])\n\t"
 
-        Q512_MUL_ROW(8,  r9,  r10, r11, r12, r13, r14, r15, rbx, r8)
-        Q512_MUL_ROW(16, r10, r11, r12, r13, r14, r15, rbx, r8,  r9)
-        Q512_MUL_ROW(24, r11, r12, r13, r14, r15, rbx, r8,  r9,  r10)
-        Q512_MUL_ROW(32, r12, r13, r14, r15, rbx, r8,  r9,  r10, r11)
-        Q512_MUL_ROW(40, r13, r14, r15, rbx, r8,  r9,  r10, r11, r12)
-        Q512_MUL_ROW(48, r14, r15, rbx, r8,  r9,  r10, r11, r12, r13)
-        Q512_MUL_ROW(56, r15, rbx, r8,  r9,  r10, r11, r12, r13, r14)
+        Q512_MUL_ROW(8, r9, r10, r11, r12, r13, r14, r15, rbx, r8) Q512_MUL_ROW(
+            16, r10, r11, r12, r13, r14, r15, rbx, r8,
+            r9) Q512_MUL_ROW(24, r11, r12, r13, r14, r15, rbx, r8, r9, r10)
+            Q512_MUL_ROW(32, r12, r13, r14, r15, rbx, r8, r9, r10, r11)
+                Q512_MUL_ROW(40, r13, r14, r15, rbx, r8, r9, r10, r11, r12)
+                    Q512_MUL_ROW(48, r14, r15, rbx, r8, r9, r10, r11, r12, r13)
+                        Q512_MUL_ROW(56, r15, rbx, r8, r9, r10, r11, r12, r13,
+                                     r14)
 
-        "movq %%rbx, 64(%[t])\n\t"
-        "movq %%r8,  72(%[t])\n\t"
-        "movq %%r9,  80(%[t])\n\t"
-        "movq %%r10, 88(%[t])\n\t"
-        "movq %%r11, 96(%[t])\n\t"
-        "movq %%r12, 104(%[t])\n\t"
-        "movq %%r13, 112(%[t])\n\t"
-        "movq %%r14, 120(%[t])\n\t"
+                            "movq %%rbx, 64(%[t])\n\t"
+                            "movq %%r8,  72(%[t])\n\t"
+                            "movq %%r9,  80(%[t])\n\t"
+                            "movq %%r10, 88(%[t])\n\t"
+                            "movq %%r11, 96(%[t])\n\t"
+                            "movq %%r12, 104(%[t])\n\t"
+                            "movq %%r13, 112(%[t])\n\t"
+                            "movq %%r14, 120(%[t])\n\t"
         :
         : [a] "r"(a), [b] "r"(b), [t] "r"(t)
-        : "rax", "rbx", "rdx", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15", "cc", "memory");
+        : "rax", "rbx", "rdx", "r8", "r9", "r10", "r11", "r12", "r13", "r14",
+          "r15", "cc", "memory");
 }
 
 #undef Q512_MUL_ROW
@@ -111,53 +118,105 @@ inline void sqr_8x8_asm(const uint64_t *a, uint64_t *t)
 
         "movq 8(%[a]), %%rdx\n\t"
         "xorl %%eax, %%eax\n\t"
-        "mulx 16(%[a]), %%rax, %%r8\n\t" "adcx %%rax, %%r10\n\t" "adox %%r8,  %%r11\n\t"
-        "mulx 24(%[a]), %%rax, %%r8\n\t" "adcx %%rax, %%r11\n\t" "adox %%r8,  %%r12\n\t"
-        "mulx 32(%[a]), %%rax, %%r8\n\t" "adcx %%rax, %%r12\n\t" "adox %%r8,  %%r13\n\t"
-        "mulx 40(%[a]), %%rax, %%r8\n\t" "adcx %%rax, %%r13\n\t" "adox %%r8,  %%r14\n\t"
-        "mulx 48(%[a]), %%rax, %%r8\n\t" "adcx %%rax, %%r14\n\t" "adox %%r8,  %%r15\n\t"
-        "mulx 56(%[a]), %%rax, %%rbx\n\t" "adcx %%rax, %%r15\n\t"
-        "movl $0, %%eax\n\t" "adcx %%rax, %%rbx\n\t" "adox %%rax, %%rbx\n\t"
-        "movq %%r10, 24(%[t])\n\t" "movq %%r11, 32(%[t])\n\t"
+        "mulx 16(%[a]), %%rax, %%r8\n\t"
+        "adcx %%rax, %%r10\n\t"
+        "adox %%r8,  %%r11\n\t"
+        "mulx 24(%[a]), %%rax, %%r8\n\t"
+        "adcx %%rax, %%r11\n\t"
+        "adox %%r8,  %%r12\n\t"
+        "mulx 32(%[a]), %%rax, %%r8\n\t"
+        "adcx %%rax, %%r12\n\t"
+        "adox %%r8,  %%r13\n\t"
+        "mulx 40(%[a]), %%rax, %%r8\n\t"
+        "adcx %%rax, %%r13\n\t"
+        "adox %%r8,  %%r14\n\t"
+        "mulx 48(%[a]), %%rax, %%r8\n\t"
+        "adcx %%rax, %%r14\n\t"
+        "adox %%r8,  %%r15\n\t"
+        "mulx 56(%[a]), %%rax, %%rbx\n\t"
+        "adcx %%rax, %%r15\n\t"
+        "movl $0, %%eax\n\t"
+        "adcx %%rax, %%rbx\n\t"
+        "adox %%rax, %%rbx\n\t"
+        "movq %%r10, 24(%[t])\n\t"
+        "movq %%r11, 32(%[t])\n\t"
 
         "movq 16(%[a]), %%rdx\n\t"
         "xorl %%eax, %%eax\n\t"
-        "mulx 24(%[a]), %%rax, %%r10\n\t" "adcx %%rax, %%r12\n\t" "adox %%r10, %%r13\n\t"
-        "mulx 32(%[a]), %%rax, %%r10\n\t" "adcx %%rax, %%r13\n\t" "adox %%r10, %%r14\n\t"
-        "mulx 40(%[a]), %%rax, %%r10\n\t" "adcx %%rax, %%r14\n\t" "adox %%r10, %%r15\n\t"
-        "mulx 48(%[a]), %%rax, %%r10\n\t" "adcx %%rax, %%r15\n\t" "adox %%r10, %%rbx\n\t"
-        "mulx 56(%[a]), %%rax, %%r8\n\t"  "adcx %%rax, %%rbx\n\t"
-        "movl $0, %%eax\n\t" "adcx %%rax, %%r8\n\t" "adox %%rax, %%r8\n\t"
-        "movq %%r12, 40(%[t])\n\t" "movq %%r13, 48(%[t])\n\t"
+        "mulx 24(%[a]), %%rax, %%r10\n\t"
+        "adcx %%rax, %%r12\n\t"
+        "adox %%r10, %%r13\n\t"
+        "mulx 32(%[a]), %%rax, %%r10\n\t"
+        "adcx %%rax, %%r13\n\t"
+        "adox %%r10, %%r14\n\t"
+        "mulx 40(%[a]), %%rax, %%r10\n\t"
+        "adcx %%rax, %%r14\n\t"
+        "adox %%r10, %%r15\n\t"
+        "mulx 48(%[a]), %%rax, %%r10\n\t"
+        "adcx %%rax, %%r15\n\t"
+        "adox %%r10, %%rbx\n\t"
+        "mulx 56(%[a]), %%rax, %%r8\n\t"
+        "adcx %%rax, %%rbx\n\t"
+        "movl $0, %%eax\n\t"
+        "adcx %%rax, %%r8\n\t"
+        "adox %%rax, %%r8\n\t"
+        "movq %%r12, 40(%[t])\n\t"
+        "movq %%r13, 48(%[t])\n\t"
 
         "movq 24(%[a]), %%rdx\n\t"
         "xorl %%eax, %%eax\n\t"
-        "mulx 32(%[a]), %%rax, %%r10\n\t" "adcx %%rax, %%r14\n\t" "adox %%r10, %%r15\n\t"
-        "mulx 40(%[a]), %%rax, %%r10\n\t" "adcx %%rax, %%r15\n\t" "adox %%r10, %%rbx\n\t"
-        "mulx 48(%[a]), %%rax, %%r10\n\t" "adcx %%rax, %%rbx\n\t" "adox %%r10, %%r8\n\t"
-        "mulx 56(%[a]), %%rax, %%r9\n\t"  "adcx %%rax, %%r8\n\t"
-        "movl $0, %%eax\n\t" "adcx %%rax, %%r9\n\t" "adox %%rax, %%r9\n\t"
-        "movq %%r14, 56(%[t])\n\t" "movq %%r15, 64(%[t])\n\t"
+        "mulx 32(%[a]), %%rax, %%r10\n\t"
+        "adcx %%rax, %%r14\n\t"
+        "adox %%r10, %%r15\n\t"
+        "mulx 40(%[a]), %%rax, %%r10\n\t"
+        "adcx %%rax, %%r15\n\t"
+        "adox %%r10, %%rbx\n\t"
+        "mulx 48(%[a]), %%rax, %%r10\n\t"
+        "adcx %%rax, %%rbx\n\t"
+        "adox %%r10, %%r8\n\t"
+        "mulx 56(%[a]), %%rax, %%r9\n\t"
+        "adcx %%rax, %%r8\n\t"
+        "movl $0, %%eax\n\t"
+        "adcx %%rax, %%r9\n\t"
+        "adox %%rax, %%r9\n\t"
+        "movq %%r14, 56(%[t])\n\t"
+        "movq %%r15, 64(%[t])\n\t"
 
         "movq 32(%[a]), %%rdx\n\t"
         "xorl %%eax, %%eax\n\t"
-        "mulx 40(%[a]), %%rax, %%r11\n\t" "adcx %%rax, %%rbx\n\t" "adox %%r11, %%r8\n\t"
-        "mulx 48(%[a]), %%rax, %%r11\n\t" "adcx %%rax, %%r8\n\t"  "adox %%r11, %%r9\n\t"
-        "mulx 56(%[a]), %%rax, %%r10\n\t" "adcx %%rax, %%r9\n\t"
-        "movl $0, %%eax\n\t" "adcx %%rax, %%r10\n\t" "adox %%rax, %%r10\n\t"
-        "movq %%rbx, 72(%[t])\n\t" "movq %%r8,  80(%[t])\n\t"
+        "mulx 40(%[a]), %%rax, %%r11\n\t"
+        "adcx %%rax, %%rbx\n\t"
+        "adox %%r11, %%r8\n\t"
+        "mulx 48(%[a]), %%rax, %%r11\n\t"
+        "adcx %%rax, %%r8\n\t"
+        "adox %%r11, %%r9\n\t"
+        "mulx 56(%[a]), %%rax, %%r10\n\t"
+        "adcx %%rax, %%r9\n\t"
+        "movl $0, %%eax\n\t"
+        "adcx %%rax, %%r10\n\t"
+        "adox %%rax, %%r10\n\t"
+        "movq %%rbx, 72(%[t])\n\t"
+        "movq %%r8,  80(%[t])\n\t"
 
         "movq 40(%[a]), %%rdx\n\t"
         "xorl %%eax, %%eax\n\t"
-        "mulx 48(%[a]), %%rax, %%r12\n\t" "adcx %%rax, %%r9\n\t"  "adox %%r12, %%r10\n\t"
-        "mulx 56(%[a]), %%rax, %%r11\n\t" "adcx %%rax, %%r10\n\t"
-        "movl $0, %%eax\n\t" "adcx %%rax, %%r11\n\t" "adox %%rax, %%r11\n\t"
-        "movq %%r9,  88(%[t])\n\t" "movq %%r10, 96(%[t])\n\t"
+        "mulx 48(%[a]), %%rax, %%r12\n\t"
+        "adcx %%rax, %%r9\n\t"
+        "adox %%r12, %%r10\n\t"
+        "mulx 56(%[a]), %%rax, %%r11\n\t"
+        "adcx %%rax, %%r10\n\t"
+        "movl $0, %%eax\n\t"
+        "adcx %%rax, %%r11\n\t"
+        "adox %%rax, %%r11\n\t"
+        "movq %%r9,  88(%[t])\n\t"
+        "movq %%r10, 96(%[t])\n\t"
 
         "movq 48(%[a]), %%rdx\n\t"
         "mulx 56(%[a]), %%rax, %%r12\n\t"
-        "addq %%rax, %%r11\n\t" "adcq $0, %%r12\n\t"
-        "movq %%r11, 104(%[t])\n\t" "movq %%r12, 112(%[t])\n\t"
+        "addq %%rax, %%r11\n\t"
+        "adcq $0, %%r12\n\t"
+        "movq %%r11, 104(%[t])\n\t"
+        "movq %%r12, 112(%[t])\n\t"
 
         // CF carries the doubled cross terms, OF the diagonal squares.
         // The top cross limb is zero before doubling. MULX preserves flags.
@@ -241,7 +300,8 @@ inline void sqr_8x8_asm(const uint64_t *a, uint64_t *t)
         "movq %%r9, 120(%[t])\n\t"
         :
         : [a] "r"(a), [t] "r"(t)
-        : "rax", "rbx", "rdx", "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15", "cc", "memory");
+        : "rax", "rbx", "rdx", "r8", "r9", "r10", "r11", "r12", "r13", "r14",
+          "r15", "cc", "memory");
 }
 
 }

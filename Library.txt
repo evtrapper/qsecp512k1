@@ -1,5 +1,5 @@
 qsecp512k1 by MORFMOD
-libqsecp512k1 8.1.0+epyc.2  |  C ABI 1
+libqsecp512k1 8.1.0+epyc.3  |  C ABI 1
 
 Source distribution for x86-64. Choose a CPU target in README.txt.
 The package contains the library, examples, tests and domain proofs.
@@ -14,9 +14,9 @@ are separate from the cryptographic formats. See Format.txt for the exact
 wire data and historical protocol labels. This is an experimental library.
 The Schnorr512 signature format is incompatible with Bitcoin BIP340.
 
-Release 8.1.0+epyc.2 retains C ABI 1. Rebuild C++ consumers with the matching
+Release 8.1.0+epyc.3 retains C ABI 1. Rebuild C++ consumers with the matching
 header and implementation. Do not exchange private C++ objects between
-versions. The audit record and remaining limitations are in Audit.txt.
+versions. Audit.txt describes the test coverage and limitations.
 
 Integrating the library
 
