@@ -1,6 +1,16 @@
 # Local build and benchmark output
 /build/
 /build-linux/
+/check
+/results*/
+/vendor/
+/win64-epyc/
+/linux-epyc/
+*.tmp
+*.bak
+*.dmp
+*.user
+*.suo
 /benchmark-windows.csv
 *.o
 *.obj
@@ -22,6 +32,16 @@ Thumbs.db
 .env
 .env.*
 *.key
+*.p8
+*.jks
+*.keystore
+*.kdbx
+*.wallet
+wallet.dat
+*.seed
+*.priv
+.cookie
+bitcoin.conf
 *.p12
 *.pfx
 *.pem
@@ -29,3 +49,9 @@ Thumbs.db
 !/sample/public.pem
 !/cli-sample/public.pem
 !/reference/legacy/v4-public.pem
+
+# Local Lean dependencies and build products
+/lean/.lake/
+/lean/lake-manifest.json
+*.olean
+*.ilean

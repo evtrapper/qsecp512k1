@@ -1,4 +1,10 @@
 /*
+ * qsecp512k1
+ * Copyright (c) 2026 MORFMOD INC
+ * SPDX-License-Identifier: MIT
+ */
+
+/*
  * curve512.cpp
  *
  * Key management, signature processing and key agreement.
@@ -15,55 +21,57 @@
 #include "verify_public.hpp"
 
 #include <list>
-#if defined(__SIZEOF_INT128__) && !defined(CURVE512_EVP_ONLY) && \
-    !defined(CURVE512_NO_TABLES) && defined(__BYTE_ORDER__) &&   \
-    __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
 #include "fast_sign.hpp"
-#include "fast_keygen.hpp"
+#if !defined(CURVE512_EVP_ONLY) && !defined(CURVE512_NO_TABLES)
 #define CURVE512_FIXED_BASE 1
+#endif
+#ifndef CURVE512_EVP_ONLY
+#define CURVE512_FAST_ECDSA 1
 #endif
 namespace curve512
 {
 using namespace support;
 using namespace qsecp512k1;
 
-void detail::Destroy::operator()(EVP_PKEY *k) const noexcept
+struct detail::Material
 {
-    EVP_PKEY_free(k);
+    secret::Scratch<secret::Scalar> scalar;
+    PublicKey pub{};
+#ifdef CURVE512_EVP_ONLY
+    Key provider{nullptr, EVP_PKEY_free};
+#endif
+};
+
+void detail::Destroy::operator()(Material *k) const noexcept
+{
+    delete k;
 }
 
 namespace
 {
-typedef std::unique_ptr<BIGNUM, decltype(&BN_clear_free)> Secret;
-
-Secret scalar(EVP_PKEY *key)
+detail::Handle generate(bool schnorr = false)
 {
-    BIGNUM *raw = nullptr;
-    int ok = EVP_PKEY_get_bn_param(key, OSSL_PKEY_PARAM_PRIV_KEY, &raw);
-    Secret result(raw, BN_clear_free);
-    check(ok == 1 && result, "key scalar unavailable");
-    BN_set_flags(result.get(), BN_FLG_CONSTTIME);
-    return result;
-}
-
-detail::Handle generate()
-{
-#ifdef CURVE512_FIXED_BASE
-    Key k = generate_fast();
+    detail::Handle k(new detail::Material);
+#ifdef CURVE512_EVP_ONLY
+    if (!schnorr)
+    {
+        k->provider = fresh(checked_parameters());
+        auto wire = public_bytes(k->provider.get());
+        check(wire.size() == k->pub.size(), "public length");
+        std::copy(wire.begin(), wire.end(), k->pub.begin());
+        return k;
+    }
 #else
-    Key k = fresh(checked_parameters());
+    (void)schnorr;
 #endif
-    return detail::Handle(k.release());
+    secret::new_pair(k->scalar.value, k->pub);
+    return k;
 }
 
-PublicKey encode(EVP_PKEY *k)
+PublicKey encode(const detail::Material *k)
 {
     check(k != nullptr, "moved key");
-    Bytes b = public_bytes(k);
-    PublicKey out{};
-    check(b.size() == out.size(), "public length");
-    std::copy(b.begin(), b.end(), out.begin());
-    return out;
+    return k->pub;
 }
 
 Integer legacy_challenge(Input r, Input x, Input msg, const BIGNUM *n, BN_CTX *ctx)
@@ -111,6 +119,10 @@ struct Verifier
     PublicKey encoded{};
     Point point{nullptr, EC_POINT_free};
     Key provider{nullptr, EVP_PKEY_free};
+#ifdef CURVE512_GLV_X64
+    public_verify::fast_glv::Aff affine{};
+    std::unique_ptr<public_verify::fast_glv::CachedTable> prepared;
+#endif
     unsigned hits = 0;
     std::unique_ptr<public_verify::Table> table;
 
@@ -127,8 +139,12 @@ struct Verifier
     fixed_base::Proj project(const BIGNUM *a, const BIGNUM *b, BN_CTX *c) const
     {
         const EC_GROUP *g = checked_group();
+#ifdef CURVE512_GLV_X64
+        if (public_verify::glv_enabled())
+            return public_verify::fast_glv::project_decoded(g,a,affine,b,c,prepared.get());
+#endif
         return table ? table->project(g, a, b, c)
-                     : public_verify::project_unseen(g, a, point.get(), b, c);
+                     : public_verify::project_selected(g, a, point.get(), b, c);
     }
 #endif
     void equation(EC_POINT *dest, const BIGNUM *a, const BIGNUM *b, BN_CTX *c) const
@@ -164,6 +180,14 @@ struct PublicKeys
             }
             keys.splice(keys.begin(), keys, i);
 #ifndef CURVE512_NO_TABLES
+#ifdef CURVE512_GLV_X64
+            if (public_verify::glv_enabled())
+            {
+                if (i->hits==4 && !i->prepared)
+                    i->prepared=std::make_unique<public_verify::fast_glv::CachedTable>(i->affine);
+                return &*i;
+            }
+#endif
             if (i->hits == 4 && !i->table)
             {
                 i->table = std::make_unique<public_verify::Table>(g, i->point.get(), c);
@@ -172,18 +196,25 @@ struct PublicKeys
             return &*i;
         }
 
-        Point point = decode(g, wire, c);
-        if (!point)
-        {
-            return nullptr;
-        }
-
         Verifier next;
-        if (ecdsa)
+#ifndef CURVE512_NO_TABLES
+        (void)ecdsa;
+#endif
+#ifdef CURVE512_GLV_X64
+        if (public_verify::glv_enabled())
         {
-            next.provider = import_point(point.get(), c);
+            if (wire.size()!=65 || !public_verify::fast_glv::decode_affine(wire.data(),next.affine))
+                return nullptr;
         }
-        next.point = std::move(point);
+        else
+#endif
+        {
+            next.point=decode(g,wire,c);
+            if (!next.point) return nullptr;
+#ifdef CURVE512_NO_TABLES
+            if (ecdsa) next.provider=import_point(next.point.get(),c);
+#endif
+        }
         std::copy(wire.begin(), wire.end(), next.encoded.begin());
         keys.push_front(std::move(next));
         if (keys.size() > 24)
@@ -255,107 +286,60 @@ Integer challenge(Input r,
     return e;
 }
 
-Secret secure_bn()
-{
-    Secret r(BN_secure_new(), BN_clear_free);
-    check(bool(r), "scalar allocation");
-    BN_set_flags(r.get(), BN_FLG_CONSTTIME);
-    return r;
-}
-
-// Select v or n-v across all 64 bytes. This does not certify constant-time
-// behavior of the provider or of the surrounding big-number operations.
-XOnly normalize(BIGNUM *v, const EC_GROUP *group, BN_CTX *ctx, const PublicKey *known = nullptr)
-{
-    PublicKey enc{};
-    if (known)
-    {
-        enc = *known;
-    }
-    else
-    {
-#ifdef CURVE512_FIXED_BASE
-        enc = fixed_base::compressed_base(v);
-        (void)ctx;
-#else
-        std::unique_ptr<EC_POINT, decltype(&EC_POINT_clear_free)> q(EC_POINT_new(group),
-                                                                    EC_POINT_clear_free);
-        check(q && EC_POINT_mul(group, q.get(), v, nullptr, nullptr, ctx) == 1, "scalar point");
-        check(EC_POINT_point2oct(group,
-                                 q.get(),
-                                 POINT_CONVERSION_COMPRESSED,
-                                 enc.data(),
-                                 enc.size(),
-                                 ctx) == enc.size(),
-              "normalize point");
-#endif
-    }
-
-    Secret opposite = secure_bn();
-    RawSecret a, b;
-    check(BN_sub(opposite.get(), EC_GROUP_get0_order(group), v) == 1 &&
-              BN_bn2binpad(v, a.data.data(), 64) == 64 &&
-              BN_bn2binpad(opposite.get(), b.data.data(), 64) == 64,
-          "parity inputs");
-    const unsigned mask = 0u - static_cast<unsigned>(enc[0] & 1u);
-    for (size_t i = 0; i < 64; ++i)
-    {
-        a.data[i] = static_cast<Byte>((a.data[i] & ~mask) | (b.data[i] & mask));
-    }
-    check(BN_bin2bn(a.data.data(), 64, v) != nullptr, "parity correction");
-    XOnly x{};
-    std::copy(enc.begin() + 1, enc.end(), x.begin());
-    OPENSSL_cleanse(enc.data(), enc.size());
-    return x;
-}
 } // namespace
 
 namespace detail
 {
-// Internal path shared by generated keys and the published test fixtures.
-static Signature sign_impl(const BIGNUM *input,
-                           Input msg,
-                           const Auxiliary &aux,
-                           const PublicKey *pubkey)
+static Signature sign_impl(const secret::Scalar &input, Input msg,
+                           const Auxiliary &aux, const PublicKey &pubkey)
 {
-    const EC_GROUP *g = checked_group();
-    const BIGNUM *n = EC_GROUP_get0_order(g);
-    Context ctx(BN_CTX_secure_new(), BN_CTX_free);
-    check(ctx && input && !BN_is_negative(input) && !BN_is_zero(input) && BN_cmp(input, n) < 0,
-          "scalar range");
-    Secret d = secure_bn(), k = secure_bn(), s = secure_bn();
-    check(BN_copy(d.get(), input) != nullptr, "copy key");
-    XOnly pub = normalize(d.get(), g, ctx.get(), pubkey);
-    RawSecret t, mask, random;
-    check(BN_bn2binpad(d.get(), t.data.data(), 64) == 64, "secret encoding");
-    tagged_hash(mask.data, aux_tag, {aux});
-    for (size_t i = 0; i < 64; ++i)
+    struct Work
     {
-        t.data[i] ^= mask.data[i];
+        secret::Scalar d, k, s;
+        XOnly t, mask, random, e;
+        PublicKey point;
+    };
+    secret::Scratch<Work> scratch;
+    auto &w = scratch.value;
+    XOnly pub{}, rx{};
+    std::copy_n(pubkey.begin()+1, 64, pub.begin());
+    w.d = secret::parity(input, pubkey[0] & 1u);
+    w.t = secret::bytes(w.d);
+    tagged_hash(w.mask, aux_tag, {aux});
+    for (size_t i = 0; i != 64; ++i)
+    {
+        w.t[i] ^= w.mask[i];
     }
-    tagged_hash(random.data, nonce_tag, {t.data, pub, msg});
-    check(BN_bin2bn(random.data.data(), 64, k.get()) &&
-              BN_nnmod(k.get(), k.get(), n, ctx.get()) == 1 && !BN_is_zero(k.get()),
-          "invalid nonce");
-    XOnly rx = normalize(k.get(), g, ctx.get());
-    Integer e = challenge(rx, pub, msg, n, ctx.get());
-    check(BN_mod_mul(s.get(), e.get(), d.get(), n, ctx.get()) == 1 &&
-              BN_mod_add(s.get(), s.get(), k.get(), n, ctx.get()) == 1,
-          "response");
+    tagged_hash(w.random, nonce_tag, {w.t, pub, msg});
+    w.k = secret::reduce(secret::load(w.random));
+    fixed_base::require_status(secret::nonzero(w.k), "invalid Schnorr nonce");
+    w.point = secret::generator(w.k);
+    w.k = secret::parity(w.k, w.point[0] & 1u);
+    std::copy_n(w.point.begin()+1, 64, rx.begin());
+    tagged_hash(w.e, challenge_tag, {rx, pub, msg});
+    w.s = secret::sum(w.k, secret::product(secret::reduce(secret::load(w.e)), w.d));
     Signature out{};
     std::copy(rx.begin(), rx.end(), out.begin());
-    check(BN_bn2binpad(s.get(), out.data() + 64, 64) == 64, "response bytes");
+    auto s = secret::bytes(w.s);
+    std::copy(s.begin(), s.end(), out.begin()+64);
+    fixed_base::publish(out);
     check(verify_schnorr(pub, msg, out), "signature self-check");
     return out;
 }
 
-Signature sign_scalar(const BIGNUM *input, Input msg, const Auxiliary &aux)
+// Test fixtures only. No exported API takes a caller-selected secret.
+Signature sign_scalar(const XOnly &input, Input msg, const Auxiliary &aux)
 {
-    return sign_impl(input, msg, aux, nullptr);
+    secret::Scratch<secret::Scalar> key;
+    key.value = secret::load(input);
+    fixed_base::require_status(secret::valid(key.value), "scalar range");
+    auto pub = secret::generator(key.value);
+    fixed_base::publish(pub);
+    return sign_impl(key.value, msg, aux, pub);
 }
 } // namespace detail
 
-SchnorrKey::SchnorrKey() : key_(generate())
+SchnorrKey::SchnorrKey() : key_(generate(true))
 {
 }
 
@@ -377,10 +361,7 @@ Signature SchnorrKey::sign(Input msg) const
 Signature SchnorrKey::sign_with_aux(Input msg, const Auxiliary &aux) const
 {
     check(bool(key_), "moved key");
-    Secret priv = scalar(key_.get());
-    // The provider independently checked this key pair at generation.
-    const PublicKey pub = encode(key_.get());
-    return detail::sign_impl(priv.get(), msg, aux, &pub);
+    return detail::sign_impl(key_->scalar.value, msg, aux, key_->pub);
 }
 
 // Explicit read-only compatibility. No legacy signing or automatic fallback.
@@ -524,9 +505,9 @@ Bytes EcdsaKey::sign(Input m) const
 {
     check(bool(key_), "moved key");
 #ifdef CURVE512_FAST_ECDSA
-    return fixed_base::sign(key_.get(), m);
+    return secret::sign(key_->scalar.value, key_->pub, m);
 #else
-    return sign_sample(key_.get(), m);
+    return sign_sample(key_->provider.get(), m);
 #endif
 }
 
@@ -558,7 +539,11 @@ bool verify_ecdsa(Input b, Input m, Input sig)
               length == 64,
           "message hash");
     Integer z(BN_bin2bn(digest.data(), 64, nullptr), BN_free), u(BN_new(), BN_free);
+#ifdef CURVE512_FIXED_BASE
+    Integer w(public_verify::inverse_public(nullptr, ECDSA_SIG_get0_s(value.get()), n, c.get()), BN_free);
+#else
     Integer w(BN_mod_inverse(nullptr, ECDSA_SIG_get0_s(value.get()), n, c.get()), BN_free);
+#endif
     check(z && u && w && BN_mod_mul(z.get(), z.get(), w.get(), n, c.get()) == 1 &&
               BN_mod_mul(u.get(), r, w.get(), n, c.get()) == 1,
           "ECDSA coefficients");
@@ -611,29 +596,19 @@ SharedKey AgreementKey::derive(Input peer, Input context) const
     Bytes other(peer.begin(), peer.end());
     check(!std::ranges::equal(me, other), "self agreement");
 
-    // Cache the last validated public peer only. Every derive still uses
-    // this local private key, a new derive context and the supplied label.
-    struct Peer
-    {
-        Bytes encoding;
-        Key key{nullptr, EVP_PKEY_free};
-    };
-
-    static thread_local Peer last;
-    if (last.encoding != other)
-    {
-        Key next = import_domain(&other);
-        last.encoding = other;
-        last.key = std::move(next);
-    }
-    Key &pub = last.key;
-    Pctx work = key_context(key_.get());
     RawSecret raw;
+#ifdef CURVE512_EVP_ONLY
+    Key pub = import_domain(&other);
+    Pctx work = key_context(key_->provider.get());
     size_t len = raw.data.size();
     check(EVP_PKEY_derive_init(work.get()) == 1 &&
               EVP_PKEY_derive_set_peer(work.get(), pub.get()) == 1 &&
               EVP_PKEY_derive(work.get(), raw.data.data(), &len) == 1 && len == 64,
           "ECDH");
+#else
+    const auto point = secret::validated_peer(other);
+    secret::shared_x(raw.data, key_->scalar.value, point);
+#endif
     constexpr std::string_view label = "secp512k1-v5/ECDH-HKDF-SHA512/v1";
     PublicKey remote{};
     std::copy(other.begin(), other.end(), remote.begin());

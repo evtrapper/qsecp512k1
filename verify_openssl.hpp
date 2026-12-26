@@ -1,4 +1,10 @@
 /*
+ * qsecp512k1
+ * Copyright (c) 2026 MORFMOD INC
+ * SPDX-License-Identifier: MIT
+ */
+
+/*
  * verify_openssl.hpp
  *
  * OpenSSL arithmetic for public verification only.

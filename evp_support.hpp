@@ -1,4 +1,10 @@
 /*
+ * qsecp512k1
+ * Copyright (c) 2026 MORFMOD INC
+ * SPDX-License-Identifier: MIT
+ */
+
+/*
  * evp_support.hpp
  *
  * OpenSSL key import, validation and signature encoding.

@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# qsecp512k1
+# Copyright (c) 2026 MORFMOD INC
+# SPDX-License-Identifier: MIT
+
 set -euo pipefail
 cd "$(dirname "$0")"
 D=$(mktemp -d)
@@ -19,16 +23,17 @@ else
     grep -q "^#define CURVE512_FAST_ECDSA " "$D/macros"
 fi
 g++ "${flags[@]}" -c curve512.cpp -o "$D/san.o"
-for app in tests verify signatures benchmark fixed_tests projective_tests keygen_tests; do
-    g++ "${flags[@]}" "$app.cpp" "$D/san.o" -lcrypto -o "$D/san-$app"
+for app in tests verify signatures benchmark fixed_tests projective_tests scalar_tests keygen_tests; do
+    g++ "${flags[@]}" "$app.cpp" "$D/san.o" -lcrypto "${public_libs[@]}" -o "$D/san-$app"
 done
 gcc -std=c11 -O1 -fsanitize=address,undefined -c example.c -o "$D/c.o"
-g++ "${flags[@]}" libqsecp512k1.cpp "$D/c.o" "$D/san.o" -lcrypto -o "$D/c-example"
+g++ "${flags[@]}" libqsecp512k1.cpp "$D/c.o" "$D/san.o" -lcrypto "${public_libs[@]}" -o "$D/c-example"
 "$D/c-example"
-g++ "${flags[@]}" libqsecp512k1.cpp integration.cpp "$D/san.o" -lcrypto -o "$D/san-integration"
+g++ "${flags[@]}" libqsecp512k1.cpp integration.cpp "$D/san.o" -lcrypto "${public_libs[@]}" -o "$D/san-integration"
 "$D/san-integration"
 "$D/san-fixed_tests"
 "$D/san-projective_tests"
+"$D/san-scalar_tests"
 "$D/san-keygen_tests"
 "$D/san-tests"
 "$D/san-verify" --replay

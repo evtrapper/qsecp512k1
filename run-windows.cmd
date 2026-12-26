@@ -1,6 +1,12 @@
 @echo off
+rem qsecp512k1
+rem Copyright (c) 2026 MORFMOD INC
+rem SPDX-License-Identifier: MIT
+
 setlocal
 cd /d "%~dp0"
+if not defined UCRT64 set "UCRT64=C:\msys64\ucrt64"
+set "PATH=%UCRT64%\bin;%PATH%"
 set "APP=build"
 if not exist "%APP%\tests.exe" (
     echo Build the library first with verify-windows.cmd
@@ -12,7 +18,7 @@ if errorlevel 1 exit /b 1
 if errorlevel 1 exit /b 1
 "%APP%\sec_checks.exe" --require-sec1
 if not "%errorlevel%"=="2" exit /b 1
-for %%A in (example example-static fixed_tests keygen_tests projective_tests integration integration-static) do (
+for %%A in (example example-static fixed_tests scalar_tests keygen_tests projective_tests integration integration-static) do (
     "%APP%\%%A.exe"
     if errorlevel 1 exit /b 1
 )

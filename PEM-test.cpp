@@ -1,4 +1,10 @@
 /*
+ * qsecp512k1
+ * Copyright (c) 2026 MORFMOD INC
+ * SPDX-License-Identifier: MIT
+ */
+
+/*
  * PEM-test.cpp
  *
  * Read the original v8 parameter file and verify both samples.

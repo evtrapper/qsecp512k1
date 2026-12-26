@@ -1,0 +1,16 @@
+# qsecp512k1
+# Copyright (c) 2026 MORFMOD INC
+# SPDX-License-Identifier: MIT
+
+name = "qsecp512k1"
+version = "8.0.0"
+defaultTargets = ["Verified"]
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4.git"
+rev = "fc4f59e577feb1a4956671bc04ac18aaaf8cd842"
+
+[[lean_lib]]
+name = "Verified"
+roots = ["Domain", "Geometry", "Jacobian", "Reduction", "Cube", "Exact", "Verified"]

@@ -1,4 +1,10 @@
 /*
+ * qsecp512k1
+ * Copyright (c) 2026 MORFMOD INC
+ * SPDX-License-Identifier: MIT
+ */
+
+/*
  * interop.cpp
  *
  * Exercise the public C interface across two releases.
@@ -64,6 +70,15 @@ Module load(const char *path)
     return handle;
 }
 
+bool has_current_prefix(Module m)
+{
+#ifdef _WIN32
+    return GetProcAddress(m, "qsecp512k1_version") != nullptr;
+#else
+    return dlsym(m, "qsecp512k1_version") != nullptr;
+#endif
+}
+
 // Keep modules loaded until process shutdown for thread-local destructors.
 struct Api
 {
@@ -105,13 +120,14 @@ struct Api
     BIND(clear);
 #undef BIND
 
-    Api(const char *path, bool original) : module(load(path)), legacy(original)
+    Api(const char *path, bool original) : module(load(path)), legacy(original && !has_current_prefix(module))
     {
         require(abi_version() == 1, "expected ABI 1");
         const char *v = version();
         require(v != nullptr, "missing release");
         std::string_view release(v);
-        require(release == "8.0.0" || (legacy && release == "7.0.0"), "unexpected release");
+        require(original ? (release == "7.0.0" || release == "8.0.0" || release == "8.1.0" || release == "8.1.0+glv.1")
+                         : release == QSECP512K1_VERSION, "unexpected release");
         require(status_string(QSECP512K1_OK) != nullptr, "missing status string");
     }
 };

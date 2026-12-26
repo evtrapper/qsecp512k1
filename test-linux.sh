@@ -1,10 +1,17 @@
 #!/usr/bin/env bash
+# qsecp512k1
+# Copyright (c) 2026 MORFMOD INC
+# SPDX-License-Identifier: MIT
+
 set -euo pipefail
 cd "$(dirname "$0")"
 sha256sum -c --quiet SHA256SUMS.txt
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 flags=(-Werror -O3 -std=c++23 -Wall -Wextra -Wpedantic)
+g++ -std=c++23 -O2 -Wall -Wextra -Wpedantic -Werror certificates/check.cpp -o "$work/check-certificates"
+"$work/check-certificates"
+bash certificates/reject.sh "$work/check-certificates"
 bash build-linux.sh "$work"
 "$work/sec_checks"
 rc=0
@@ -14,6 +21,7 @@ echo "PASS  Strict SEC domain check correctly rejected 512-bit field width"
 "$work/PEM-test"
 "$work/fixed_tests"
 "$work/projective_tests"
+"$work/scalar_tests"
 "$work/keygen_tests"
 "$work/verify" --replay
 mkdir "$work/replay"

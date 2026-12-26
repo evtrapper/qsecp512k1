@@ -1,0 +1,136 @@
+qsecp512k1
+How to reproduce the parameters and verify the proof
+
+1. Candidate selection
+
+For c = 5, 17, 29, ... take p = 2^512 - 2^64 - c. This gives p = 7
+modulo 12. Screen p for primality and require 7 to be both a quadratic
+nonresidue and a cubic nonresidue. For the quadratic test use exponent
+(p-1)/2 and require -1. For the cubic test use (p-1)/3 and exclude 1.
+
+To generate candidate traces, start with u = p and r = (-3)^((p+1)/4)
+mod p. Replace (u,r) by (r,u mod r) while r^2 > p. Compute the integer
+square root s of (p-r^2)/3 and require r^2+3s^2 = p. Try |r+3s| and
+|r-3s| in that order. For each trace t screen n = p+1-t for primality
+and require a 512-bit order.
+For every such candidate take the same integer x without adjustment
+  x = 0x3B78CE563F89A0ED9414F5AA28AD0D96D6795F9C63
+Compute f = (x^3+7) mod p and y = f^((p+1)/4) mod p. Since p = 3 mod 4,
+accept only if y is nonzero and y^2 = f modulo p. If this fails, skip
+the candidate. With H = (x,y) compute G = 2H by the tangent formulas
+  m  = 3x^2 / (2y) mod p
+  Gx = m^2 - 2x mod p
+  Gy = m(x - Gx) - y mod p.
+If Gy is odd, negate both points. Require nG = infinity with no scalar
+reduction. In the accepted domain both Hy and Gy are even.
+
+The earlier prime p4 = 2^512 - 2^64 - 428393 fails the fixed-X test.
+The verifier confirms (x^3+7)^((p4-1)/2) = -1 modulo p4.
+For the two smaller reference groups it decodes both signs at x,
+doubles the resulting points and compares with the named generators.
+This verifies a public identity. The historical selection rule remains
+unknown.
+
+Replay reaches c = 4404797 at j = 367066 after 3103 field candidates
+pass the primality screen. OpenSSL's BN_check_prime is a search filter.
+The separate proof below verifies this selected domain without relying
+on the search, probabilistic screens or completeness of enumeration.
+
+2. Primality of n and p
+
+Each line inside the raw string in proof.inc contains six unsigned
+hexadecimal integers m, q, a, b, x, y. The witness is the affine point
+Q = (x,y) on y^2 = x^3 + a*x + b modulo m. The first row uses the
+proposed domain itself, with m = p, q = n and Q = G. The auxiliary
+rows certify the order n. The final q is F2848AB in hex, or 254298283.
+Trial division through its integer square root proves it prime.
+
+Read the 14 rows from bottom to top. In every row q is already proved
+prime. Check m > 64, q < m, (q-1)^2 > 4m, and that 6(4a^3 + 27b^2) is
+invertible modulo m. Verify that Q is on the curve and qQ is infinity.
+All affine divisions require a modular inverse, which is checked again
+by multiplication. The vertical-line case is accepted only when the
+two x values match and the y values sum to zero modulo m. Consequently
+every successful addition reduces to a valid addition modulo each prime
+divisor of m, even before primality of m is known.
+
+If m were composite, a prime divisor l would satisfy l <= sqrt(m).
+Modulo l, Q is finite and killed by the prime q, so its order is q.
+The nonsingular curve over F_l would have at least q points.
+Each field abscissa admits at most two ordinates.
+Including infinity, there are at most 2l+1 points. Thus q <= 2l+1
+would imply (q-1)^2 <= 4l^2 <= 4m, contradicting the strict check.
+This proves m prime, completing each link up to n and then p.
+
+3. Exact group order
+
+The top witness G is finite and nG is infinity, so G has exact prime
+order n. Lagrange's theorem makes the full group order a multiple of n.
+The verifier checks d = 2n-p-1 > 0 and d^2 > 4p. Hence Hasse's upper
+bound p+1+2 sqrt(p) is strictly below 2n. The only possible positive
+multiple is n. Thus G generates the entire group and the cofactor is 1.
+
+4. Cross-checks
+
+The verifier compares a separate affine double-and-add calculation with
+OpenSSL EC_POINT_mul twice, once with a registered generator and again on
+a fresh explicit curve with no order supplied. The latter avoids relying
+on any reduction modulo the proposed order. The tests include zero, one,
+two, n-1, n and n+1. All finite results undergo compressed round trips.
+Additional checks require rejection of five altered proof chains and
+five invalid encodings. The verifier checks nH = infinity and
+[(n+1)/2]G = H. Since n is odd, this is the unique half of G.
+
+5. Lean proof of reduction, primality and order
+
+Domain.lean checks the fourteen numerical predicates and proves the
+terminal prime by exhaustive trial division. Its induction theorem
+reduces primality to the statement ReductionLaw. The statement is a
+definition of a proposition. Reduction.lean supplies its proof.
+
+Geometry.lean constructs the short Weierstrass curve at every prime
+divisor l of the candidate m. Reduction of residues and modular
+subtraction agrees with arithmetic in ZMod l. The gcd condition proves
+the discriminant is nonzero. The map encoding a finite point by x and
+the truth value of val(y) < val(-y) is injective. At equal x the
+ordinates are equal or opposite. Opposite, unequal ordinates have
+different bits. A separate encoding of infinity gives C <= 2l+1.
+
+For the Jacobian triple (X,Y,Z), the represented affine point is
+(X/Z^2,Y/Z^3). Jacobian.lean proves the two formulas agree with the
+group law. Doubling sets the new third coordinate to 2YZ. Mixed
+addition sets it to Z times the abscissa difference xZ^2-X.
+A nonzero output third coordinate therefore forces both a nonzero
+input Z and the relevant nonexceptional addition condition.
+
+Reduction.lean uses induction on the bits starting from the leading
+one. The final gcd check gives a nonzero Z at every prime divisor.
+The final congruences identify [q-1]Q with -Q in Mathlib's group.
+It follows that [q]Q = O. The point is finite, and q prime gives
+exact order q. Lagrange gives q dividing the actual group size.
+This proves ReductionLaw and discharges the last premise in the
+induction. The closed theorem bothPrime uses Mathlib's Nat.Prime.
+
+6. Exact cardinality without assuming the Hasse bound
+
+For this domain write e = (p-1)/3. Cube.lean proves correctness of
+a binary modular exponentiation recurrence and checks 3e = p-1 and
+7^e != 1 modulo p by kernel computation. If x^3 = -7, then (-x)^3 = 7.
+Taking the e-th power contradicts Fermat's little theorem. Thus no
+finite point has ordinate zero. In this odd characteristic a point
+equal to its negative must therefore be infinity.
+
+Exact.lean applies Cauchy's theorem. An even group size would give a
+point of order two. Thus C is odd. The proved generator order gives
+n dividing C. The upper bound C <= 2p+1 < 3n leaves n and 2n.
+Oddness eliminates 2n. Hence C = n and the cofactor is one.
+The exact signed trace identity and its squared bound follow for
+this curve. The separate C++ verifier uses section 3 instead.
+
+Verified.lean proves H+H = G using the checked doubling formulas.
+If P+P = G, then P-H is killed by two, so P = H. The subgroup
+generated by G has cardinality C and is the entire group.
+
+The final theorem Frozen512.verified takes no hypotheses. Its
+transitive axiom report contains propext, Classical.choice and
+Quot.sound. See lean/Replay.txt for the kernel transcript.

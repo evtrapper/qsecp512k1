@@ -1,4 +1,10 @@
 /*
+ * qsecp512k1
+ * Copyright (c) 2026 MORFMOD INC
+ * SPDX-License-Identifier: MIT
+ */
+
+/*
  * libqsecp512k1.h
  *
  * Public C interface. Compare each status with QSECP512K1_OK.
@@ -25,7 +31,7 @@ extern "C"
 {
 #endif
 
-#define QSECP512K1_VERSION "8.0.0"
+#define QSECP512K1_VERSION "8.1.0+epyc.2"
 #define QSECP512K1_ABI_VERSION 1u
 #define QSECP512K1_COMPRESSED_BYTES 65u
 #define QSECP512K1_XONLY_BYTES 64u

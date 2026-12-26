@@ -1,4 +1,10 @@
 /*
+ * qsecp512k1
+ * Copyright (c) 2026 MORFMOD INC
+ * SPDX-License-Identifier: MIT
+ */
+
+/*
  * curve512.hpp
  *
  * C++ interface for signing, verification and key agreement.
@@ -13,7 +19,7 @@
 #include <span>
 #include <vector>
 
-struct evp_pkey_st;
+
 
 namespace curve512
 {
@@ -26,14 +32,16 @@ typedef std::array<Byte, 128> Signature;
 
 namespace detail
 {
+struct Material;
 struct Destroy
 {
-    void operator()(evp_pkey_st *) const noexcept;
+    void operator()(Material *) const noexcept;
 };
 
-typedef std::unique_ptr<evp_pkey_st, Destroy> Handle;
+typedef std::unique_ptr<Material, Destroy> Handle;
 } // namespace detail
 
+struct Material;
 class SchnorrKey final
 {
     detail::Handle key_;

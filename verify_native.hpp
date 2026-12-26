@@ -1,4 +1,10 @@
 /*
+ * qsecp512k1
+ * Copyright (c) 2026 MORFMOD INC
+ * SPDX-License-Identifier: MIT
+ */
+
+/*
  * verify_native.hpp
  *
  * Fixed-width arithmetic for public verification only.
@@ -9,6 +15,9 @@
 
 // Variable-time operations on public verification inputs only.
 #include "fixed_base.hpp"
+#ifdef Q512_GMP_PUBLIC
+#include <gmp.h>
+#endif
 
 namespace curve512::public_verify
 {
@@ -298,6 +307,31 @@ inline bool matches_ecdsa(const EC_GROUP *g, const Proj &q, const BIGNUM *r)
     return BN_cmp(next.get(), EC_GROUP_get0_field(g)) < 0 && same_x(q, next.get());
 }
 
+// Only for public signature coefficients and public affine conversion.
+inline BIGNUM *inverse_public(BIGNUM *out,const BIGNUM *x,const BIGNUM *mod,BN_CTX *ctx)
+{
+#ifdef Q512_GMP_PUBLIC
+    (void)ctx;
+    Block xb{},mb{};
+    if (BN_is_negative(x) || BN_is_negative(mod) || BN_bn2binpad(x,xb.data(),64)!=64 ||
+        BN_bn2binpad(mod,mb.data(),64)!=64) return nullptr;
+    mpz_t a,m;
+    mpz_inits(a,m,nullptr);
+    mpz_import(a,64,1,1,1,0,xb.data());
+    mpz_import(m,64,1,1,1,0,mb.data());
+    BIGNUM *result=nullptr;
+    if (mpz_invert(a,a,m)) {
+        size_t n=0;
+        mpz_export(xb.data(),&n,1,1,1,0,a);
+        result=BN_bin2bn(xb.data(),static_cast<int>(n),out);
+    }
+    mpz_clears(a,m,nullptr);
+    return result;
+#else
+    return BN_mod_inverse(out,x,mod,ctx);
+#endif
+}
+
 inline bool matches_schnorr(const EC_GROUP *g, const Proj &q, const BIGNUM *rx, BN_CTX *c)
 {
     if (!finite_on_curve(q) || !same_x(q, rx))
@@ -312,7 +346,7 @@ inline bool matches_schnorr(const EC_GROUP *g, const Proj &q, const BIGNUM *rx, 
     BIGNUM *inv = BN_CTX_get(c);
     const BIGNUM *p = EC_GROUP_get0_field(g);
     bool ok = inv && BN_bin2bn(z.data(), 64, den) && BN_bin2bn(y.data(), 64, num) &&
-              BN_mod_inverse(inv, den, p, c) && BN_mod_mul(num, num, inv, p, c) == 1;
+              inverse_public(inv, den, p, c) && BN_mod_mul(num, num, inv, p, c) == 1;
     const bool even = ok && !BN_is_odd(num);
     BN_CTX_end(c);
     check(ok, "public ordinate");

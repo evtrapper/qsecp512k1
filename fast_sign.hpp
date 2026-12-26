@@ -1,103 +1,95 @@
 /*
- * fast_sign.hpp
- *
- * ECDSA signing with a fixed generator.
+ * qsecp512k1
+ * Copyright (c) 2026 MORFMOD INC
+ * SPDX-License-Identifier: MIT
  */
 
+/*
+ * fast_sign.hpp
+ *
+ * Randomized ECDSA with a fixed-width private path.
+ */
 #ifndef LIBQSECP512K1_FAST_SIGN_HPP
 #define LIBQSECP512K1_FAST_SIGN_HPP
 
-#include "fixed_base.hpp"
+#include "fast_keygen.hpp"
+#include <string_view>
 
-// The low-level signing entry point accepts our per-call inverse and r.
-// If disabled at build time, use EVP_DigestSign for the entire signature.
-#if !defined(OPENSSL_NO_DEPRECATED_3_0)
-#define CURVE512_FAST_ECDSA 1
-#if defined(__GNUC__)
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
-#endif
-namespace curve512::fixed_base
+namespace curve512::secret
 {
-typedef std::unique_ptr<BIGNUM, decltype(&BN_clear_free)> Cleared;
-
-inline Cleared private_bn()
+inline void sha512(Input data, Block &out)
 {
-    Cleared b(BN_secure_new(), BN_clear_free);
-    check(bool(b), "private integer");
-    BN_set_flags(b.get(), BN_FLG_CONSTTIME);
-    return b;
-}
-
-inline std::vector<unsigned char> sign(EVP_PKEY *handle, support::View message)
-{
-    const EC_GROUP *g = support::checked_group();
-    const BIGNUM *n = EC_GROUP_get0_order(g);
-    Context c(BN_CTX_secure_new(), BN_CTX_free);
-    std::unique_ptr<EC_KEY, decltype(&EC_KEY_free)> ec(EVP_PKEY_get1_EC_KEY(handle),
-                                                       EC_KEY_free);
-    check(ec && c && EC_KEY_get0_private_key(ec.get()), "signing key");
-    Block digest{};
     unsigned length = 0;
-    check(EVP_Digest(message.data(),
-                     message.size(),
-                     digest.data(),
-                     &length,
-                     EVP_sha512(),
-                     nullptr) == 1 &&
-              length == 64,
-          "sign digest");
-    Cleared k = private_bn(), kinv = private_bn();
-    Integer r(BN_new(), BN_free), exponent(BN_dup(n), BN_free);
-    check(r && exponent && BN_sub_word(exponent.get(), 2) == 1, "order exponent");
-    for (int attempt = 0; attempt < 8; ++attempt)
-    {
-        // OpenSSL's randomized nonce generator binds the private key and
-        // message digest. No nonce, inverse, or signature is cached.
-        check(BN_generate_dsa_nonce(k.get(),
-                                    n,
-                                    EC_KEY_get0_private_key(ec.get()),
-                                    digest.data(),
-                                    digest.size(),
-                                    c.get()) == 1,
-              "signing randomness");
-        if (BN_is_zero(k.get()))
-        {
-            continue;
-        }
-        auto point = compressed_base(k.get());
-        check(BN_bin2bn(point.data() + 1, 64, r.get()) &&
-                  BN_nnmod(r.get(), r.get(), n, c.get()) == 1,
-              "ECDSA field coordinate");
-        OPENSSL_cleanse(point.data(), point.size());
-        if (BN_is_zero(r.get()))
-        {
-            continue;
-        }
-        check(BN_mod_exp_mont_consttime(kinv.get(),
-                                        k.get(),
-                                        exponent.get(),
-                                        n,
-                                        c.get(),
-                                        nullptr) == 1,
-              "secret nonce inverse");
-        std::unique_ptr<ECDSA_SIG, decltype(&ECDSA_SIG_free)> s(
-            ECDSA_do_sign_ex(digest.data(), 64, kinv.get(), r.get(), ec.get()),
-            ECDSA_SIG_free);
-        check(bool(s), "OpenSSL signing");
-        const int count = i2d_ECDSA_SIG(s.get(), nullptr);
-        check(count >= 8 && count <= 137, "ECDSA length");
-        std::vector<unsigned char> der(count);
-        unsigned char *data = der.data();
-        check(i2d_ECDSA_SIG(s.get(), &data) == count, "ECDSA DER");
-        return der;
-    }
-    throw std::runtime_error("no usable nonce");
+    check(EVP_Digest(data.data(), data.size(), out.data(), &length,
+                     EVP_sha512(), nullptr) == 1 && length == out.size(), "SHA-512");
 }
-} // namespace curve512::fixed_base
-#if defined(__GNUC__)
-#pragma GCC diagnostic pop
-#endif
-#endif
 
-#endif /* LIBQSECP512K1_FAST_SIGN_HPP */
+// Two independent random inputs. Domain, candidate number, randomness,
+// key and message digest all have fixed lengths. No caller nonce input.
+inline Scalar nonce(const Scalar &d, const Block &digest)
+{
+    constexpr std::string_view label = "qsecp512k1/ECDSA-SHA512/nonce/v1";
+    Scratch<std::array<Byte, label.size()+1+3*64>> input;
+    Scratch<std::array<Block,2>> candidates;
+    Scratch<Block> key;
+    key.value = bytes(d);
+    auto &b = input.value;
+    auto start = std::copy(label.begin(), label.end(), b.begin());
+    std::copy(key.value.begin(), key.value.end(), start + 65);
+    std::copy(digest.begin(), digest.end(), start + 129);
+    for (Byte i = 0; i != 2; ++i)
+    {
+        *start = i;
+        check(RAND_priv_bytes(b.data()+label.size()+1, 64) == 1, "signing randomness");
+        sha512(b, candidates.value[i]);
+    }
+    return sample(candidates.value[0], candidates.value[1]);
+}
+
+// ASN.1 needs variable-length integers. Only completed public signature
+// components enter this function, after all private arithmetic is over.
+inline support::Bytes encode_der(const Block &r, const Block &s)
+{
+    using namespace qsecp512k1;
+    Integer x(BN_bin2bn(r.data(), 64, nullptr), BN_free);
+    Integer y(BN_bin2bn(s.data(), 64, nullptr), BN_free);
+    support::Parsed sig(ECDSA_SIG_new(), ECDSA_SIG_free);
+    check(x && y && sig && ECDSA_SIG_set0(sig.get(), x.get(), y.get()) == 1, "DER components");
+    x.release();
+    y.release();
+    int count = i2d_ECDSA_SIG(sig.get(), nullptr);
+    check(count >= 8 && count <= 137, "DER size");
+    support::Bytes der(count);
+    Byte *p = der.data();
+    check(i2d_ECDSA_SIG(sig.get(), &p) == count, "DER encoding");
+    return der;
+}
+
+inline support::Bytes sign(const Scalar &d, const PublicKey &pub, Input message)
+{
+    struct Work
+    {
+        Scalar k, inv, r, s;
+        PublicKey point;
+        Block x;
+    };
+    Scratch<Work> scratch;
+    auto &w = scratch.value;
+    Block digest{};
+    sha512(message, digest);
+    w.k = nonce(d, digest);
+    w.point = generator(w.k);
+    std::copy_n(w.point.begin()+1, 64, w.x.begin());
+    w.r = reduce(load(w.x));
+    w.inv = invert(w.k);
+    w.s = product(w.inv, sum(reduce(load(digest)), product(w.r, d)));
+    fixed_base::require_status(nonzero(w.r) & nonzero(w.s), "ECDSA zero component");
+    Block r = bytes(w.r), s = bytes(w.s);
+    fixed_base::publish(r);
+    fixed_base::publish(s);
+    auto der = encode_der(r, s);
+    check(verify_ecdsa(pub, message, der), "ECDSA self-check");
+    return der;
+}
+} // namespace curve512::secret
+#endif

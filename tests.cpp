@@ -1,4 +1,10 @@
 /*
+ * qsecp512k1
+ * Copyright (c) 2026 MORFMOD INC
+ * SPDX-License-Identifier: MIT
+ */
+
+/*
  * tests.cpp
  *
  * Signature, agreement, compatibility and concurrency tests.
@@ -23,7 +29,7 @@ using namespace curve512;
 
 namespace curve512::detail
 {
-Signature sign_scalar(const BIGNUM *, Input, const Auxiliary &);
+Signature sign_scalar(const XOnly &, Input, const Auxiliary &);
 }
 
 namespace
@@ -100,10 +106,7 @@ void known_answers()
     {
         auto d = hex(row.scalar), a = hex(row.aux), pk = hex(row.pub);
         auto msg = unhex(row.msg), expected = unhex(row.sig);
-        std::unique_ptr<BIGNUM, decltype(&BN_clear_free)> key(BN_bin2bn(d.data(), 64, nullptr),
-                                                              BN_clear_free);
-        require(bool(key), "fixture key");
-        auto sig = curve512::detail::sign_scalar(key.get(), msg, a);
+        auto sig = curve512::detail::sign_scalar(d, msg, a);
         require(std::ranges::equal(sig, expected), "known signature");
         require(verify_schnorr(pk, msg, expected) && !verify_schnorr_v3(pk, msg, expected) &&
                     !verify_schnorr_v4(pk, msg, expected),
@@ -125,13 +128,10 @@ void known_answers()
     require(!verify_schnorr(pub, {}, sig), "r=p");
     for (const auto &invalid : {XOnly{}, n})
     {
-        std::unique_ptr<BIGNUM, decltype(&BN_clear_free)> k(
-            BN_bin2bn(invalid.data(), 64, nullptr),
-            BN_clear_free);
         reject(
             [&]
             {
-                curve512::detail::sign_scalar(k.get(), {}, Auxiliary{});
+                curve512::detail::sign_scalar(invalid, {}, Auxiliary{});
             });
     }
 

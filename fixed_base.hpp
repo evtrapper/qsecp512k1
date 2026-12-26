@@ -1,4 +1,10 @@
 /*
+ * qsecp512k1
+ * Copyright (c) 2026 MORFMOD INC
+ * SPDX-License-Identifier: MIT
+ */
+
+/*
  * fixed_base.hpp
  *
  * Fixed-width field arithmetic and generator multiplication.
@@ -8,14 +14,21 @@
 #define LIBQSECP512K1_FIXED_BASE_HPP
 
 // Internal to the qsecp512k1 implementation. No API for caller-selected nonces.
-// Requires GCC/Clang unsigned 128-bit arithmetic. Portable EVP fallback is in
-// curve512.cpp. This implementation has not been independently audited.
+// Requires unsigned 128-bit arithmetic and little-endian limbs.
 #include "evp_support.hpp"
+#if defined(__x86_64__) && defined(__GNUC__) && defined(__ADX__) && defined(__BMI2__) && !defined(Q512_PORTABLE_PRODUCT)
+#include "product_x64.hpp"
+#define Q512_FIXED_PRODUCT_X64 1
+#endif
 
 #include <openssl/rand.h>
 #include <cstdint>
 #include <array>
 #include <bit>
+#include <type_traits>
+#ifdef QSECP_CT_TEST
+#include <valgrind/memcheck.h>
+#endif
 
 namespace curve512::fixed_base
 {
@@ -24,6 +37,31 @@ using namespace qsecp512k1;
 typedef std::uint64_t Word;
 typedef __uint128_t Wide;
 typedef std::array<unsigned char, 64> Block;
+
+// Prevent the optimizer from replacing masked selection with a branch.
+inline Word word_mask(Word bit)
+{
+    Word mask = Word(0) - bit;
+    __asm__ __volatile__("" : "+r"(mask));
+    return mask;
+}
+
+// The checker only releases protocol outputs or one explicit operation
+// status. It never releases a scalar, raw ECDH secret or nonce parity.
+template<class T> inline void publish(T &x)
+{
+#ifdef QSECP_CT_TEST
+    VALGRIND_MAKE_MEM_DEFINED(&x, sizeof(x));
+#else
+    (void)x;
+#endif
+}
+
+inline void require_status(Word status, const char *what)
+{
+    publish(status);
+    check(status == 1, what);
+}
 
 struct Field
 {
@@ -71,7 +109,7 @@ inline Word fold(Field &x, Word high)
 inline Field canonical(const Field &x, Word carry = 0)
 {
     Field t = x;
-    const Word mask = Word(0) - (carry | fold(t, 1));
+    const Word mask = word_mask(carry | fold(t, 1));
     for (unsigned i = 0; i < 8; ++i)
     {
         t.d[i] = (x.d[i] & ~mask) | (t.d[i] & mask);
@@ -103,7 +141,7 @@ inline Field operator-(const Field &x, const Field &y)
         z.d[i] = Word(u);
     }
 
-    Word mask = 0 - Word(u >> 127);
+    Word mask = word_mask(Word(u >> 127));
     u = 0;
     for (unsigned i = 0; i < 8; ++i)
     {
@@ -144,6 +182,10 @@ inline Field reduce(const Word (&t)[16])
 
 inline Field operator*(const Field &x, const Field &y)
 {
+#ifdef Q512_FIXED_PRODUCT_X64
+    Word t[16];
+    products::mul_8x8_asm(x.d,y.d,t);
+#else
     Word t[16]{};
     for (unsigned i = 0; i < 8; ++i)
     {
@@ -156,12 +198,17 @@ inline Field operator*(const Field &x, const Field &y)
         t[i + 8] = Word(v >> 64);
     }
 
+#endif
     return reduce(t);
 }
 
 // Upper triangle of x*x, doubled once, then the eight diagonal products.
 inline Field square(const Field &x)
 {
+#ifdef Q512_FIXED_PRODUCT_X64
+    Word t[16];
+    products::sqr_8x8_asm(x.d,t);
+#else
     Word t[16]{};
     for (unsigned i = 0; i < 7; ++i)
     {
@@ -185,6 +232,7 @@ inline Field square(const Field &x)
         carry = Word(hi >> 64);
     }
 
+#endif
     return reduce(t);
 }
 
@@ -267,7 +315,7 @@ inline Proj select_point(const std::array<Proj, 16> &block, Word index)
     t.y = Field{};
     for (Word i = 0; i < 16; ++i)
     {
-        Word mask = Word(0) - (((index ^ i) - 1) >> 63);
+        Word mask = word_mask(((index ^ i) - 1) >> 63);
         // Read every word of every entry even under aggressive optimization.
         const volatile Proj &p = block[i];
         for (unsigned j = 0; j < 8; ++j)
@@ -292,11 +340,12 @@ struct State
     }
 };
 
-inline Proj multiply(const BIGNUM *k)
+inline Proj multiply_bytes(const Block &k)
 {
     static const Comb comb;
     State st;
-    check(BN_bn2lebinpad(k, st.k.data(), 64) == 64 && RAND_priv_bytes(st.noise.data(), 64) == 1,
+    std::reverse_copy(k.begin(), k.end(), st.k.begin());
+    check(RAND_priv_bytes(st.noise.data(), 64) == 1,
           "fixed-base input");
     // Random nonzero projective representation of (0:1:0).
     st.noise[0] &= 0x7f;
@@ -353,35 +402,21 @@ inline Field inverse(const Field &z)
     return out;
 }
 
-inline std::array<unsigned char, 65> compressed_base(
-    const BIGNUM *k,
-    std::array<unsigned char, 129> *full_public = nullptr)
+inline std::array<unsigned char, 65> compress(Proj a)
 {
-    Proj a = multiply(k);
     Field iz = inverse(a.z);
     Field x = a.x * iz, y = a.y * iz;
     Block xb = pack(x);
     std::array<unsigned char, 65> enc{};
     enc[0] = static_cast<unsigned char>(2 + (y.d[0] & 1));
     std::copy(xb.begin(), xb.end(), enc.begin() + 1);
-    // Require a finite point satisfying the exact curve equation.
     Field lhs = square(y), rhs = square(x) * x + Field{{7}};
-    const bool ok = CRYPTO_memcmp(&lhs, &rhs, sizeof(Field)) == 0;
-    if (full_public && ok)
-    {
-        // Key generation already computed both coordinates. Avoid an
-        // unnecessary square root when importing the public point.
-        Block yb = pack(y);
-        (*full_public)[0] = 4;
-        std::copy(xb.begin(), xb.end(), full_public->begin() + 1);
-        std::copy(yb.begin(), yb.end(), full_public->begin() + 65);
-    }
+    Word valid = Word(CRYPTO_memcmp(&lhs, &rhs, sizeof(Field)) == 0);
     OPENSSL_cleanse(&a, sizeof(a));
     OPENSSL_cleanse(&iz, sizeof(iz));
     OPENSSL_cleanse(&y, sizeof(y));
-    check(ok, "fixed-base output");
+    require_status(valid, "invalid projective output");
     return enc;
 }
 } // namespace curve512::fixed_base
-
-#endif /* LIBQSECP512K1_FIXED_BASE_HPP */
+#endif

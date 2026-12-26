@@ -8,7 +8,7 @@ receives serialized bytes and the node's UTXO view, with no wallet handles.
 OpenSSL provides SHA-256 for the fixture and a comparison of derived keys.
 
 The test borrows the idea of outpoints, separate witnesses, signature
-commitments and unspent outputs from Bitcoin. L512 is a private fixture
+commitments and unspent outputs from Bitcoin. L512 is a local test
 format. It has its own script-free locking rules, signing preimages and
 test units. Bitcoin nodes cannot accept these packets. This test does
 not exercise Bitcoin consensus, Script, Taproot, peer networking, mining
@@ -78,5 +78,6 @@ interop.cpp uses two explicitly selected shared libraries. It checks all
 18 exports and the runtime ABI, then exchanges ECDSA and Schnorr512
 signatures in both directions over eight messages. It also checks the
 agreement output for two contexts. All private handles are destroyed by
-the release that allocated them. Use the original v7 or v8 library
-first and libqsecp512k1 v8 second. Original binaries are not bundled.
+the release that allocated them. Use a trusted 7.0.0, 8.0.0,
+8.1.0 or 8.1.0+glv.1 library first and 8.1.0+epyc.2 second. Build
+each from its matching source. This package contains no binaries.

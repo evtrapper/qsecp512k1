@@ -1,0 +1,99 @@
+{
+  "domain": "qsecp512k1",
+  "release": "8.1.0",
+  "status": "experimental",
+  "equation": "y^2 = x^3 + 7 (mod p)",
+  "p": "13407807929942597099574024998205846127479365820592393377723561443721764030073546976801874298166903427690031858186486050853753882811946551499689575292127683",
+  "n": "13407807929942597099574024998205846127479365820592393377723561443721764030073363303219771781839276666060157638790006936650865225212380044438660527175776109",
+  "trace": "183673582102516327626761629874219396479114202888657599566507061029048116351575",
+  "order_of_G": "13407807929942597099574024998205846127479365820592393377723561443721764030073363303219771781839276666060157638790006936650865225212380044438660527175776109",
+  "group_cardinality": "13407807929942597099574024998205846127479365820592393377723561443721764030073363303219771781839276666060157638790006936650865225212380044438660527175776109",
+  "cofactor": 1,
+  "factorizations": {
+    "p": [
+      {
+        "prime": "13407807929942597099574024998205846127479365820592393377723561443721764030073546976801874298166903427690031858186486050853753882811946551499689575292127683",
+        "exponent": 1
+      }
+    ],
+    "n": [
+      {
+        "prime": "13407807929942597099574024998205846127479365820592393377723561443721764030073363303219771781839276666060157638790006936650865225212380044438660527175776109",
+        "exponent": 1
+      }
+    ],
+    "group_cardinality": [
+      {
+        "prime": "13407807929942597099574024998205846127479365820592393377723561443721764030073363303219771781839276666060157638790006936650865225212380044438660527175776109",
+        "exponent": 1
+      }
+    ]
+  },
+  "proof_files": {
+    "p.cert": {
+      "target": "p",
+      "format": "elliptic point order",
+      "steps": 14
+    },
+    "p.pari": {
+      "target": "p",
+      "format": "PARI/GP ECPP",
+      "steps": 25
+    },
+    "n.cert": {
+      "target": "n",
+      "format": "elliptic point order",
+      "steps": 13
+    },
+    "n.pari": {
+      "target": "n",
+      "format": "PARI/GP ECPP",
+      "steps": 25
+    }
+  },
+  "sha256": {
+    "certificates/check.cpp": "094a6353961c80dbb2479c6779d53a1434969eb4147827e14dd50f54c2ef9e16",
+    "certificates/n.cert": "d4a75da42d7a84679d5ad5a796ac0c1939bacee4b7f7aeb4e5e0fc38ec198f93",
+    "certificates/n.pari": "9638a52998ab8767363d3c17e2d42fcb66f369118f87bce648c946dfe3bf80ce",
+    "certificates/p.cert": "7957ee5f24b4d0eefc1c9b8c78a96ab9f785e1eb9066be7c2ad8aec353a2a2d9",
+    "certificates/p.pari": "ce3bc39a577f969e5bf97565544f2d6a4b635dcde219ae9654a5c5302e47873d",
+    "certificates/qsecp512k1-Formal-Proof.pdf": "2d8266ab42a5df15eb0e270076124b0f23ea8c667a02314845ca5090b21b45f2",
+    "certificates/verify.gp": "619e1afbda422181a2566278ac1069700529d3474191c887cde74e226aa3dbba",
+    "domain.json": "09784d7038ac3c9525d42fa74e697fc8448f5fe3d7614a8af817ae826a4bb3d4",
+    "lean/Cube.lean": "394fb2d8a8d84e6ee8833f3974deaeb860d360889f9a6694099f682d23be514e",
+    "lean/Domain.lean": "316d17d4762a80164b4ae66452eca431f2f079bc27cba80f415dea7199b11368",
+    "lean/Exact.lean": "b034606dc10f9e12ab1c410c6953275e159a18d05f56a37f70ae160073bba575",
+    "lean/Geometry.lean": "bf3eeead6f64f6533c73ff57a76359537104c917bdbba5a06c268c8bafbe8326",
+    "lean/Jacobian.lean": "15ef723a12cb3e9a658e49d552dc8bdb6516270a92a04f15ff2445cae93d392f",
+    "lean/Reduction.lean": "d315719916402a665a17c9097463a801af7d1253f79c4e99d0bab451efaba93b",
+    "lean/Replay.txt": "4b792393d5588d044ddee9fdcbd9fa3899605da330222b0f03d1602f58d581cd",
+    "lean/Verified.lean": "49065d36dac76c6b5064b0817e60d0c9171699f07a7fa222f17ce5f1a18ebf38",
+    "lean/lakefile.toml": "2ef3c354ebe650b1c624a6a89ad4a176270e8b10c3726172fa31422a5600ea5a",
+    "lean/lean-toolchain": "582a63f8f9c5128067b688778c1051cf1464c3ca9d57b9325025c051c29b774a",
+    "lean/replay.sh": "45819633c57df4a17356cbca81a5fa2caaf38c43dd87a99fa4568d0de59b2ecb",
+    "proof.inc": "6e8770f704b25400747363fc1efc9d1ed20a9f6ae2bb91147e3efecab8fad5bd",
+    "qsecp512k1.pem": "ff00279b4a40378c2210bcec41f847d3984bc57d3e23b8e06998f6a16ad00174"
+  },
+  "native_terminal_prime": "254298283",
+  "lean": {
+    "toolchain": "4.36.0",
+    "mathlib_revision": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
+    "theorem": "Frozen512.verified",
+    "hypotheses": [],
+    "axioms": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "kernel_replayed_modules": [
+      "Domain",
+      "Geometry",
+      "Jacobian",
+      "Reduction",
+      "Cube",
+      "Exact",
+      "Verified"
+    ],
+    "cardinality_argument": "order divisibility, elementary point count, exclusion of rational 2-torsion"
+  }
+}

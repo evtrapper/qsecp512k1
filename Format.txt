@@ -97,7 +97,7 @@ AgreementKey, derive and SharedKey
   the identical local key. Supply an identical application context of
   1 to 512 bytes on both sides. Let A and B be the two encoded public
   keys sorted in ascending lexicographic order and Z be the raw 64-byte
-  ECDH X coordinate from OpenSSL. Use HKDF with SHA-512.
+  ECDH X coordinate, encoded big endian. Use HKDF with SHA-512.
 
   salt = secp512k1-v5/ECDH-HKDF-SHA512/v1
   info = A || B || context
@@ -110,8 +110,31 @@ AgreementKey, derive and SharedKey
   must independently establish which public key belongs to each peer.
 
 Implementation
-  The experimental optimized signer uses a separate fixed-base comb for
-  generator multiples. It never sends a private scalar to either public
-  verifier. OpenSSL supplies fresh scalar and nonce randomness, ECDSA
-  response calculation, SHA-512, ECDH and HKDF. See README.txt for build options
-  and the limits of this experimental implementation.
+  The default implementation stores a 64-byte private scalar and the
+  public encoding in an opaque handle. Secret point arithmetic uses
+  complete projective addition. Generator multiplication scans all
+  entries of each comb block. Variable-base multiplication scans all
+  16 entries for each public window position after peer validation.
+  Both schedules start at a randomly rescaled point at infinity.
+
+  The field and order have separate arithmetic. Order operations use
+  eight 64-bit limbs and Montgomery multiplication. Each reduction of
+  a 512-bit digest needs at most one subtraction because 2n > 2^512.
+  The Schnorr512 signing equations and all of their labels are unchanged.
+
+  Default ECDSA uses randomized per-message nonces. For i = 0 and 1,
+  compute SHA-512 of the following exact concatenation, without a NUL
+
+    ASCII("qsecp512k1/ECDSA-SHA512/nonce/v1") || byte(i) ||
+    random_i[64] || enc(d) || SHA-512(message)
+
+  Both random inputs come from separate successful RAND_priv_bytes calls.
+  Select the first candidate in [1,n-1] using masks. If neither qualifies,
+  report an error. Do not reduce an out-of-range candidate. Key generation
+  applies the same selection rule to two independent random 64-byte strings.
+  Inversion of k uses the public exponent n-2. ECDSA r and s are converted
+  to DER after scalar arithmetic completes. A zero component aborts the
+  operation. The library verifies each native signature before returning it.
+
+  PROVIDER=1 uses provider-managed ECDSA nonces and ECDH. Consult Audit.txt
+  for the scope of the default backend checks.

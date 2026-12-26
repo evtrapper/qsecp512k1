@@ -1,0 +1,71 @@
+qsecp512k1 by MORFMOD
+Lean 4.36.0 and Mathlib v4.36.0
+24 December 2026
+Local source replay with compiled Mathlib imports
+
+Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+'Frozen512.exactHalfX' does not depend on any axioms
+'Frozen512.halfOnCurve' does not depend on any axioms
+'Frozen512.doubleToGenerator' does not depend on any axioms
+'Frozen512.verify_root0' does not depend on any axioms
+'Frozen512.verify_root1' does not depend on any axioms
+'Frozen512.verify_root2' does not depend on any axioms
+'Frozen512.verify_root3' does not depend on any axioms
+'Frozen512.verify_root4' does not depend on any axioms
+'Frozen512.verify_root5' does not depend on any axioms
+'Frozen512.verify_root6' does not depend on any axioms
+'Frozen512.verify_root7' does not depend on any axioms
+'Frozen512.verify_root8' does not depend on any axioms
+'Frozen512.verify_root9' does not depend on any axioms
+'Frozen512.verify_root10' does not depend on any axioms
+'Frozen512.verify_root11' does not depend on any axioms
+'Frozen512.verify_root12' does not depend on any axioms
+'Frozen512.verify_root13' does not depend on any axioms
+'Frozen512.bottom_root' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Frozen512.prime_root0' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Frozen512.fieldFormula' does not depend on any axioms
+'Frozen512.dimensions' does not depend on any axioms
+'Frozen512.generator' does not depend on any axioms
+'Frozen512.discriminantUnit' does not depend on any axioms
+'Frozen512.traceIdentity' does not depend on any axioms
+'Frozen512.hasseGap' does not depend on any axioms
+'Frozen512.topBinding' does not depend on any axioms
+replaying Domain
+PASS  kernel replay Domain
+replaying Geometry
+PASS  kernel replay Geometry
+replaying Jacobian
+PASS  kernel replay Jacobian
+'Frozen512.reduction' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Frozen512.bothPrime' depends on axioms: [propext, Classical.choice, Quot.sound]
+replaying Reduction
+PASS  kernel replay Reduction
+replaying Cube
+PASS  kernel replay Cube
+'Frozen512.generatorOrder' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Frozen512.exactCard' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Frozen512.exactCofactor' depends on axioms: [propext, Classical.choice, Quot.sound]
+replaying Exact
+PASS  kernel replay Exact
+Frozen512.mainPrimes : PrimeN p ∧ PrimeN n
+Frozen512.cardinality : Nat.card E.Point = n
+Frozen512.cofactor : Nat.card E.Point / n = 1
+Frozen512.verified :
+  Nat.Prime p ∧
+    Nat.Prime n ∧
+      Δ E ≠ 0 ∧
+        H + H = G ∧
+          addOrderOf G = n ∧
+            Nat.card E.Point = n ∧
+              Nat.card E.Point / addOrderOf G = 1 ∧
+                AddSubgroup.zmultiples G = ⊤ ∧
+                  (∀ (P : E.Point), P + P = G → P = H) ∧ ↑(Nat.card E.Point) = ↑p + 1 - ↑trace ∧ trace ^ 2 ≤ 4 * p
+'Frozen512.mainPrimes' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Frozen512.cardinality' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Frozen512.cofactor' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Frozen512.measuredHasse' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Frozen512.uniqueHalf' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Frozen512.verified' depends on axioms: [propext, Classical.choice, Quot.sound]
+replaying Verified
+PASS  kernel replay Verified
+PASS  Frozen512.verified with the three standard Lean axioms

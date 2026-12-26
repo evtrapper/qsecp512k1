@@ -1,4 +1,10 @@
 /*
+ * qsecp512k1
+ * Copyright (c) 2026 MORFMOD INC
+ * SPDX-License-Identifier: MIT
+ */
+
+/*
  * projective_tests.cpp
  *
  * Check projective results against affine coordinates.
@@ -6,7 +12,7 @@
 
 // Differential checks of the public verification equations only.
 // Every point and coefficient below is a reproducible public fixture.
-#include "verify_native.hpp"
+#include "verify_dispatch.hpp"
 
 #include <iostream>
 #include <random>
@@ -138,12 +144,27 @@ struct Fixture
                       EC_POINT_mul(g, key.get(), d.get(), nullptr, nullptr, c) == 1,
                   "fixture point");
             v::Table t(g, key.get(), c);
+#ifdef CURVE512_GLV_X64
+            namespace glv=curve512::public_verify::fast_glv;
+            std::unique_ptr<glv::CachedTable> hot;
+            glv::Aff aff{};
+            if (v::glv_enabled())
+            {
+                auto pt=v::unpack_public(g,key.get(),c);
+                aff={pt.x,pt.y};
+                hot=std::make_unique<glv::CachedTable>(aff);
+            }
+#endif
             auto run = [&]
             {
                 check(EC_POINT_mul(g, expected.get(), a.get(), key.get(), b.get(), c) == 1,
                       "OpenSSL reference");
                 compare(t.project(g, a.get(), b.get(), c));
                 compare(v::project_unseen(g, a.get(), key.get(), b.get(), c));
+                compare(v::project_selected(g, a.get(), key.get(), b.get(), c));
+#ifdef CURVE512_GLV_X64
+                if (hot) compare(glv::project_decoded(g,a.get(),aff,b.get(),c,hot.get()));
+#endif
             };
             BN_zero(a.get());
             BN_zero(b.get());
@@ -161,7 +182,7 @@ struct Fixture
                 run();
             }
         }
-        check(trials == 618 && infinities == 66, "projective coverage count");
+        check(trials == (v::glv_enabled()?1226u:922u) && infinities == (v::glv_enabled()?130u:98u), "projective coverage count");
     }
 };
 } // namespace
@@ -173,7 +194,8 @@ try
     t.direct();
     t.equations();
     std::cout
-        << "PASS  618 projective results including 304 prepared and 304 unseen equations, "
+        << "Public backend: " << (v::glv_enabled() ? "GLV + BMI2/ADX" : "original native") << '\n'
+        << "PASS  " << t.trials << " projective results, "
            "both x representatives, parity, scaling, invalid ordinates and infinity\n";
     return 0;
 }

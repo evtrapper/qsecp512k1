@@ -1,10 +1,16 @@
 /*
+ * qsecp512k1
+ * Copyright (c) 2026 MORFMOD INC
+ * SPDX-License-Identifier: MIT
+ */
+
+/*
  * keygen_tests.cpp
  *
  * Compare generated keys with OpenSSL key pairs.
  */
 
-#include "fast_keygen.hpp"
+#include "fast_sign.hpp"
 
 #include <iostream>
 
@@ -25,21 +31,28 @@ int main()
 {
     for (unsigned i = 0; i < 16; ++i)
     {
-        Key fast = generate_fast();
+        namespace priv = curve512::secret;
+        priv::Scratch<priv::Scalar> scalar;
+        curve512::PublicKey pub{};
+        priv::new_pair(scalar.value, pub);
         Key providerKey = fresh(checked_parameters());
-        Bytes fastBytes = public_bytes(fast.get());
+        Bytes fastBytes(pub.begin(), pub.end());
         Bytes providerBytes = public_bytes(providerKey.get());
         Key fastPublic = import_domain(&fastBytes);
-        Key providerPublic = import_domain(&providerBytes);
-        check(agree(fast.get(), providerPublic.get()) ==
-                  agree(providerKey.get(), fastPublic.get()),
-              "agreement mismatch");
+
+        priv::Scratch<priv::Block> native;
+        priv::shared_x(native.value, scalar.value, priv::validated_peer(providerBytes));
+        auto expected = agree(providerKey.get(), fastPublic.get());
+        check(CRYPTO_memcmp(native.value.data(), expected.data(), 64) == 0, "agreement mismatch");
+        OPENSSL_cleanse(expected.data(), expected.size());
         Bytes m(i, 0x2a);
-        Bytes der = sign_sample(fast.get(), m);
+        Bytes der = priv::sign(scalar.value, pub, m);
         check(verify_message(fastPublic.get(), m, der), "private fast signing");
-        Key altered(EVP_PKEY_dup(fast.get()), EVP_PKEY_free);
+        auto providerDer = sign_sample(providerKey.get(), m);
+        check(curve512::verify_ecdsa(providerBytes, m, providerDer), "provider signature");
+        Key altered(EVP_PKEY_dup(providerKey.get()), EVP_PKEY_free);
         unsigned char *other = nullptr;
-        size_t len = EVP_PKEY_get1_encoded_public_key(providerKey.get(), &other);
+        size_t len = EVP_PKEY_get1_encoded_public_key(fastPublic.get(), &other);
         check(altered && len > 0 &&
                   EVP_PKEY_set1_encoded_public_key(altered.get(), other, len) == 1,
               "mismatch creation");

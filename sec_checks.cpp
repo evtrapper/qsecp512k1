@@ -1,4 +1,10 @@
 /*
+ * qsecp512k1
+ * Copyright (c) 2026 MORFMOD INC
+ * SPDX-License-Identifier: MIT
+ */
+
+/*
  * sec_checks.cpp
  *
  * Check the fixed v8 domain and selected SEC 1 interfaces.
