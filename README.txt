@@ -3,7 +3,7 @@ qsecp512k1 by MORFMOD INC
 
 libqsecp512k1 8.1.0+epyc.3  |  C++23  |  C ABI 1  |  x86-64
 
-This source distribution implements an experimental elliptic curve
+This source distribution implements an elliptic curve
 over a 512-bit prime field. It supports ECDSA with SHA-512, Schnorr512
 signatures and ECDH with HKDF-SHA-512. The C interface exposes opaque
 key handles. Start with example.c, libqsecp512k1.h and Library.txt.
